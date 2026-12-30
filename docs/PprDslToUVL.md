@@ -2,6 +2,8 @@
 
 The UVL model has one abstract feature for each of the three parts of a PPR-DSL model, `product`, `resource` and `process`. Every element becomes a feature below one of them, with its unique name (the text after `Product`, `Process` or `Resource`), not with the attribute `name`.
 
+Other information, such as costs and the order of processes, is not part of the UVL model. The PPR-DSL does not say how many instances of a resource are possible, so this is not in the UVL model either.
+
 These are the rules of the strategy `ONE_WAY`. The strategy `ROUNDTRIP` is not finished yet.
 
 ## Products

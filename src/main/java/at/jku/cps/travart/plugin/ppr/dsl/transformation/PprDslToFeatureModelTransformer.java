@@ -36,6 +36,7 @@ import de.vill.model.FeatureModel;
 public class PprDslToFeatureModelTransformer {
 
 	private static final Logger LOGGER = LogManager.getLogger();
+	private static final String RESOURCE_ROOT = "resource";
 
 	private final CoreModelFactory factory = CoreModelFactory.getInstance();
 
@@ -48,7 +49,8 @@ public class PprDslToFeatureModelTransformer {
 		TraVarTUtils.setRoot(fm, root);
 		TraVarTUtils.setExtendedFeatureModel(fm, true);
 		new ProductTransformer(fm, asq).transform();
-		new ResourceTransformer(fm, asq).transform();
+		new ElementTransformer(fm, RESOURCE_ROOT, asq.getResources().values().stream().map(PprElement::new).toList())
+				.transform();
 		new ProcessTransformer(fm, asq).transform();
 		createGlobalConstraints(fm, asq);
 		removeEmptyGroups(root);
