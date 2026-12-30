@@ -44,9 +44,8 @@ class ProductTransformer extends ElementTransformer {
 	}
 
 	/**
-	 * A feature can only have one parent, but a part can implement several others or
-	 * be a child of several others. Then it stays below the root, and constraints
-	 * describe what it implements.
+	 * A feature can only have one parent, so a child of several parts stays below
+	 * the root.
 	 */
 	@Override
 	protected void refineTree() {
@@ -57,7 +56,6 @@ class ProductTransformer extends ElementTransformer {
 				TraVarTUtils.setGroup(model, getFeature(part.getId()), getFeature(parents.get(0).getId()),
 						GroupType.OPTIONAL);
 			}
-			part.getImplementedProducts().forEach(implemented -> addRequires(part.getId(), implemented.getId()));
 		}
 		parts.getCommonParts().forEach(part -> makePathMandatory(getFeature(part.getId())));
 	}

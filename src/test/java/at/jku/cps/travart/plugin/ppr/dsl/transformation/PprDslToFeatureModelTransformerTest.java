@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslDeserializer;
 import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslFormat;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
+import de.vill.model.Group.GroupType;
 
 /** What becomes of the products, processes and resources of car.dsl in UVL. */
 class PprDslToFeatureModelTransformerTest {
@@ -87,6 +89,52 @@ class PprDslToFeatureModelTransformerTest {
 				"Kit => Radio",
 				// A process requires its resource
 				"MountGas => RobotA")), () -> constraints().toString());
+	}
+
+	@Test
+	void abstractElementNeedsAnImplementation() {
+		// They exclude each other
+		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Engine"));
+		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Robot"));
+		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Mount"));
+	}
+
+	@Test
+	void implementationOfSeveralElementsIsNotBelowThem() throws Exception {
+		uvl = transform("""
+				Resource "Gripper": { name: "Gripper", isAbstract: true }
+				Resource "Welder": { name: "Welder", isAbstract: true }
+				Resource "R1": { name: "R1", implements: [ "Gripper" ] }
+				Resource "R2": { name: "R2", implements: [ "Gripper", "Welder" ] }
+				""");
+		assertEquals("resource", feature("R2").getParentFeature().getFeatureName());
+		assertTrue(constraints().containsAll(List.of("Gripper => R2 | R1", "Welder => R2", "R2 => Gripper", "R2 => Welder")),
+				() -> constraints().toString());
+	}
+
+	private Set<GroupType> groupsBelow(String name) {
+		return feature(name).getChildren().stream().map(group -> group.GROUPTYPE).collect(Collectors.toSet());
+	}
+
+	@Test
+	void optionalImplementationStaysOptionalBesideAMandatoryOne() throws Exception {
+		uvl = transform("""
+				Attribute "partialProduct": { description: "", defaultValue: "false", type: "String" }
+				Product "Barrel": { name: "Barrel", isAbstract: true, partialProduct: "true" }
+				Product "Barrel1": { name: "Barrel1", partialProduct: "true", implements: [ "Barrel" ] }
+				Product "Barrel2": { name: "Barrel2", partialProduct: "true", implements: [ "Barrel" ] }
+				Product "Fork": { name: "Fork", isAbstract: true, requires: [ "Barrel1" ] }
+				""");
+		assertEquals(Set.of(GroupType.MANDATORY, GroupType.OPTIONAL), groupsBelow("Barrel"));
+	}
+
+	@Test
+	void abstractElementWithoutImplementationsCanBeUsed() throws Exception {
+		uvl = transform("""
+				Resource "Robot": { name: "Robot", isAbstract: true }
+				Process "Paint": { name: "Paint", resources: [ { resourceId: "Robot" } ] }
+				""");
+		assertEquals(List.of("Paint => Robot"), constraints());
 	}
 
 	@Test

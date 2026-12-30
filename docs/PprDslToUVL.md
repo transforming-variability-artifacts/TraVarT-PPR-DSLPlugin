@@ -12,7 +12,7 @@ These are the rules of the strategy `ONE_WAY`. The strategy `ROUNDTRIP` is not f
 
 ## All Elements
 
-1. **`isAbstract`:** The feature is abstract.
+1. **`isAbstract`:** The feature is abstract. It describes something that cannot be built itself, so it needs at least one of its implementations: the features below it become an or group, or an alternative group if they exclude each other. If an implementation is not below it (see `implements`), there is a constraint instead, `Gripper => R1 | R2`.
 2. **`implements`:** With one element, the feature is placed below it. With several elements, the feature stays below `product`, `resource` or `process`, and requires all of them.
 3. **`children`:** A part that implements nothing and is a child of exactly one other part is placed below it.
 4. **`requires`** and **`excludes`** become the constraints `A => B` and `A => !B`.
@@ -20,6 +20,10 @@ These are the rules of the strategy `ONE_WAY`. The strategy `ROUNDTRIP` is not f
 6. **`deltaFile`** becomes an attribute if it is not empty.
 
 If a name is used twice, the transformation stops with an error.
+
+## Compared to the Published Models
+
+The tests compare the products with the published models of the [case studies](../src/test/resources/cpps-var-case-studies). For `chesspiece`, `shiftfork`, `truck` and `waterfilter_without_components`, both have the same configurations. For `rockerswitch`, the published model has 22,272 configurations, and ours has 21,504. The others have an abstract part without an implementation, e.g., a switch with the part `Off1_3`, which requires a rocker, but without any rocker.
 
 ## Constraints
 

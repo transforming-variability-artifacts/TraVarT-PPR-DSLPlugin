@@ -25,6 +25,7 @@ import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 import de.vill.model.Group.GroupType;
+import de.vill.model.constraint.Constraint;
 
 /**
  * Creates one feature for each element of a kind, e.g., for each resource. All
@@ -54,6 +55,7 @@ class ElementTransformer {
 		createFeatures();
 		elements.forEach(this::deriveParent);
 		refineTree();
+		elements.stream().filter(PprElement::isAbstract).forEach(this::requireImplementation);
 		elements.forEach(this::createConstraints);
 	}
 
@@ -103,7 +105,34 @@ class ElementTransformer {
 		// Nothing by default
 	}
 
+	/**
+	 * An abstract element only describes what its implementations have in common, so
+	 * it is never used without one of them.
+	 */
+	private void requireImplementation(final PprElement element) {
+		final Feature feature = getFeature(element.id());
+		final List<Feature> implementations = elements.stream()
+				.filter(other -> other.implemented().contains(element.id())).map(other -> getFeature(other.id()))
+				.toList();
+		final List<Feature> below = implementations.stream()
+				.filter(implementation -> TraVarTUtils.isParentOf(implementation, feature)).toList();
+		if (implementations.isEmpty()
+				|| below.stream().anyMatch(child -> TraVarTUtils.isInGroup(child, GroupType.MANDATORY))) {
+			return;
+		}
+		if (below.size() == implementations.size()) {
+			below.forEach(child -> TraVarTUtils.setGroup(model, child, feature, GroupType.OR));
+		} else {
+			// Some implementations are not below the element, because they implement several
+			implementations.stream().<Constraint>map(other -> factory.createLiteralConstraint(other.getFeatureName()))
+					.reduce(factory::createOrConstraint).ifPresent(any -> TraVarTUtils.addOwnConstraint(model,
+							factory.createImplicationConstraint(factory.createLiteralConstraint(element.id()), any)));
+		}
+	}
+
 	private void createConstraints(final PprElement element) {
+		// Nothing to add for the one that is the parent
+		element.implemented().forEach(implemented -> addRequires(element.id(), implemented));
 		element.required().forEach(required -> addRequires(element.id(), required));
 		addRequirements(element);
 		element.excluded().forEach(excluded -> addExcludes(element.id(), excluded));
