@@ -19,9 +19,9 @@ import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTran
 
 import java.util.List;
 
+import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.jku.cps.travart.core.factory.impl.CoreModelFactory;
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
-import at.jku.cps.travart.core.optimize.DefaultCoreModelOptimizer;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 import de.vill.model.Group.GroupType;
@@ -50,31 +50,39 @@ class ElementTransformer {
 		this.elements = elements;
 	}
 
-	void transform() {
+	void transform() throws NotSupportedVariabilityTypeException {
 		createFeatures();
 		elements.forEach(this::deriveParent);
-		deriveMandatoryFeatures();
+		refineTree();
 		elements.forEach(this::createConstraints);
-		DefaultCoreModelOptimizer.getInstance().optimize(model);
 	}
 
-	private void createFeatures() {
-		final Feature root = factory.createFeature(rootName);
+	private void createFeatures() throws NotSupportedVariabilityTypeException {
+		final Feature root = createFeature(rootName);
 		TraVarTUtils.setAbstract(root, true);
 		TraVarTUtils.setGroup(model, root, TraVarTUtils.getRoot(model), GroupType.MANDATORY);
 		TraVarTUtils.addFeature(model, root);
 		for (final PprElement element : elements) {
-			final Feature feature = factory.createFeature(element.id());
+			final Feature feature = createFeature(element.id());
 			if (element.isAbstract()) {
 				TraVarTUtils.setAbstract(feature, true);
 			}
-			if (element.hasAttribute(DELTA_FILE)) {
+			// The library adds the attribute to every element, and UVL has no empty texts
+			if (element.hasAttribute(DELTA_FILE) && !"".equals(element.attributeValue(DELTA_FILE))) {
 				TraVarTUtils.addAttribute(feature, DELTA_FILE, element.attributeValue(DELTA_FILE));
 			}
 			addAttributes(feature, element);
 			TraVarTUtils.addFeature(model, feature);
-			TraVarTUtils.setGroup(model, feature, root, groupBelowRoot(element));
+			TraVarTUtils.setGroup(model, feature, root, GroupType.OPTIONAL);
 		}
+	}
+
+	private Feature createFeature(final String name) throws NotSupportedVariabilityTypeException {
+		if (getFeature(name) != null) {
+			throw new NotSupportedVariabilityTypeException(
+					"Cannot transform the model, because the name \"" + name + "\" is used twice");
+		}
+		return factory.createFeature(name);
 	}
 
 	/** Adds the attributes that only this kind has. */
@@ -82,19 +90,16 @@ class ElementTransformer {
 		// Nothing by default
 	}
 
-	protected GroupType groupBelowRoot(final PprElement element) {
-		return element.isAbstract() ? GroupType.MANDATORY : GroupType.OPTIONAL;
-	}
-
 	/** An element that implements exactly one other element is placed below it. */
-	protected void deriveParent(final PprElement element) {
+	private void deriveParent(final PprElement element) {
 		if (element.implemented().size() == 1) {
 			TraVarTUtils.setGroup(model, getFeature(element.id()), getFeature(element.implemented().get(0)),
 					GroupType.OPTIONAL);
 		}
 	}
 
-	protected void deriveMandatoryFeatures() {
+	/** Adds what only this kind says about the tree. */
+	protected void refineTree() {
 		// Nothing by default
 	}
 
@@ -119,8 +124,7 @@ class ElementTransformer {
 	}
 
 	private void addExcludes(final String name, final String excludedName) {
-		final Feature excluded = getFeature(excludedName);
-		if (excluded != null && !TraVarTUtils.isParentOf(getFeature(name), excluded)) {
+		if (getFeature(excludedName) != null) {
 			TraVarTUtils.addOwnConstraint(model,
 					factory.createImplicationConstraint(factory.createLiteralConstraint(name),
 							factory.createNotConstraint(factory.createLiteralConstraint(excludedName))));
@@ -128,6 +132,6 @@ class ElementTransformer {
 	}
 
 	protected final Feature getFeature(final String name) {
-		return TraVarTUtils.getFeature(model, name);
+		return model.getFeatureMap().get(name);
 	}
 }

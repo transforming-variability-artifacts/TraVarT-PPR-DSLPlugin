@@ -16,19 +16,27 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.parser;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import at.jku.cps.travart.plugin.ppr.dsl.exception.ParserException;
 import at.sqi.ppr.model.AssemblySequence;
-import de.vill.model.Feature;
+import at.sqi.ppr.model.product.Product;
 import de.vill.model.FeatureModel;
 import de.vill.model.constraint.AndConstraint;
+import de.vill.model.constraint.Constraint;
 import de.vill.model.constraint.ImplicationConstraint;
 import de.vill.model.constraint.NotConstraint;
 import de.vill.model.constraint.OrConstraint;
 import de.vill.model.constraint.ParenthesisConstraint;
 
+/**
+ * Reads definitions such as <code>A, B, C -> A implies (B or not C)</code>. The
+ * names before the arrow are only a list of the elements that are used.
+ */
 public class ConstraintDefinitionParser {
 
 	public static final String DELIMITER = ",";
@@ -40,107 +48,111 @@ public class ConstraintDefinitionParser {
 	public static final String OPEN_PARENTHESIS = "(";
 	public static final String CLOSE_PARENTHESIS = ")";
 
-	private static final String REGEX = "(?<=,)|(?=,)|(?<=->)|(?=->)|((?<= implies )|(?= implies ))|((?<= or )|(?= or ))|((?<= and )|(?= and ))|((?<= not )|(?= not ))|((?<=\\()|(?=\\)))";
-	private static final String EOF = "EOF";
+	private static final String END = "";
+	private static final Pattern SYMBOL = Pattern.compile("[()]|[^\\s()]+");
+
 	private final FeatureModel fm;
-	private String[] input;
-	private int index = 0;
-	private String symbol;
 	private final AssemblySequence asq;
+	private List<String> symbols;
+	private int index;
 
 	public ConstraintDefinitionParser(final FeatureModel fm, final AssemblySequence asq) {
 		this.fm = Objects.requireNonNull(fm);
 		this.asq = Objects.requireNonNull(asq);
 	}
 
-	public de.vill.model.constraint.Constraint parse(final String str) throws ParserException {
+	/**
+	 * Reads one definition.
+	 *
+	 * @throws ParserException if the definition is not complete, or uses something
+	 *                         that is neither a feature nor a complete product
+	 */
+	public Constraint parse(final String definition) throws ParserException {
+		final String formula = definition.substring(
+				definition.contains(DEFINITION_ARROW) ? definition.indexOf(DEFINITION_ARROW) + DEFINITION_ARROW.length() : 0);
+		symbols = SYMBOL.matcher(formula).results().map(MatchResult::group).toList();
 		index = 0;
-		input = TraVarTUtils.splitString(Objects.requireNonNull(str), REGEX);
-		if (input.length > 0) {
-			return parseConstraintNode();
+		final Constraint constraint = implies();
+		if (!END.equals(symbol())) {
+			throw new ParserException("\"" + symbol() + "\" is not expected");
 		}
-		throw new ParserException("No action found in String " + str);
+		return constraint;
 	}
 
-	private de.vill.model.constraint.Constraint parseConstraintNode() throws ParserException {
-		de.vill.model.constraint.Constraint n = null;
-		nextSymbol();
-		while (!symbol.equals(EOF)) {
-			if (symbol.equals(DELIMITER)) {
-				nextSymbol();
-				continue;
+	private Constraint implies() {
+		Constraint left = or();
+		while (accept(IMPLIES)) {
+			left = new ImplicationConstraint(left, or());
+		}
+		return left;
+	}
+
+	private Constraint or() {
+		Constraint left = and();
+		while (accept(OR)) {
+			left = new OrConstraint(left, and());
+		}
+		return left;
+	}
+
+	private Constraint and() {
+		Constraint left = not();
+		while (accept(AND)) {
+			left = new AndConstraint(left, not());
+		}
+		return left;
+	}
+
+	private Constraint not() {
+		if (accept(NOT)) {
+			return new NotConstraint(not());
+		}
+		if (accept(OPEN_PARENTHESIS)) {
+			final Constraint inner = implies();
+			if (!accept(CLOSE_PARENTHESIS)) {
+				throw new ParserException("A closing parenthesis is missing");
 			}
-			if (DEFINITION_ARROW.equals(symbol) || IMPLIES.equals(symbol) || OR.equals(symbol) || AND.equals(symbol)
-					|| OPEN_PARENTHESIS.equals(symbol) || CLOSE_PARENTHESIS.equals(symbol)) {
-				n = implies();
-			}
-			nextSymbol();
+			return new ParenthesisConstraint(inner);
 		}
-		return n;
+		return element();
 	}
 
-	private de.vill.model.constraint.Constraint implies() {
-		de.vill.model.constraint.Constraint n = or();
-		while (symbol.equals(IMPLIES)) {
-			final de.vill.model.constraint.Constraint r = or();
-			n = new ImplicationConstraint(n, r);
+	private Constraint element() {
+		final String name = symbol();
+		if (END.equals(name)) {
+			throw new ParserException("The end is missing");
 		}
-		return n;
+		index++;
+		if (fm.getFeatureMap().containsKey(name)) {
+			return TraVarTUtils.createLiteral(name);
+		}
+		final Product product = asq.getProducts().get(name);
+		if (product == null) {
+			throw new ParserException("\"" + name + "\" is not known");
+		}
+		return partsOf(product);
 	}
 
-	private de.vill.model.constraint.Constraint or() {
-		de.vill.model.constraint.Constraint n = and();
-		while (OR.equals(symbol)) {
-			final de.vill.model.constraint.Constraint r = and();
-			n = new OrConstraint(n, r);
-		}
-		return n;
+	/** A complete product is not a feature. It is there if all of its parts are. */
+	private Constraint partsOf(final Product product) {
+		final Constraint parts = product.getRequires().stream()
+				.<Constraint>map(part -> fm.getFeatureMap().containsKey(part.getId())
+						? TraVarTUtils.createLiteral(part.getId())
+						: partsOf(part))
+				.reduce(AndConstraint::new)
+				.orElseThrow(() -> new ParserException("The product \"" + product.getId() + "\" has no parts"));
+		return parts instanceof AndConstraint ? new ParenthesisConstraint(parts) : parts;
 	}
 
-	private de.vill.model.constraint.Constraint and() {
-		de.vill.model.constraint.Constraint n = constraint();
-		while (AND.equals(symbol)) {
-			final de.vill.model.constraint.Constraint r = constraint();
-			n = new AndConstraint(n, r);
-		}
-		return n;
+	private String symbol() {
+		return index < symbols.size() ? symbols.get(index) : END;
 	}
 
-	private de.vill.model.constraint.Constraint constraint() {
-		nextSymbol();
-		de.vill.model.constraint.Constraint n = null;
-		if (NOT.equals(symbol)) {
-			final de.vill.model.constraint.Constraint v = constraint();
-			n = new NotConstraint(v);
-		} else {
-			if (OPEN_PARENTHESIS.equals(symbol)) {
-				final de.vill.model.constraint.Constraint v = implies();
-				n = new ParenthesisConstraint(v);
-			} else {
-				final Feature feature = TraVarTUtils.getFeature(fm, symbol);
-				if (feature == null) {
-					// at this point this may means that the product is non-abstract and could
-					// indicate mandatory features. Replace by root feature if the product is not
-					// abstract, otherwise by a null object
-					if (asq.getProducts().get(symbol) == null || asq.getProducts().get(symbol).isAbstract()) {
-						throw new ParserException(new NullPointerException(
-								String.format("feature with identifier %s is not found (null)", symbol)));
-					}
-					n = TraVarTUtils.createLiteral(TraVarTUtils.getFeatureName(TraVarTUtils.getRoot(fm)));
-				} else {
-					n = TraVarTUtils.createLiteral(TraVarTUtils.getFeatureName(feature));
-				}
-			}
-			nextSymbol();
+	private boolean accept(final String expected) {
+		if (expected.equals(symbol())) {
+			index++;
+			return true;
 		}
-		return n;
-	}
-
-	private void nextSymbol() {
-		if (index == input.length) {
-			symbol = EOF;
-		} else {
-			symbol = input[index++];
-		}
+		return false;
 	}
 }

@@ -9,11 +9,11 @@ The plugin is being updated to the current version of [TraVarT](https://github.c
 |Part|State|
 |----|-----|
 |Reading PPR-DSL files|works, tested with six [case studies](src/test/resources/cpps-var-case-studies)|
-|PPR-DSL to UVL|not finished, the result can be wrong or missing|
+|PPR-DSL to UVL|`ONE_WAY`: works, some rules will still change, see [the rules](docs/PprDslToUVL.md). `ROUNDTRIP`: not finished|
 |UVL to PPR-DSL|not finished, `ONE_WAY` stops with an error|
 |Writing PPR-DSL files|not finished, not every written file can be read again|
 
-A product that is only used, but not defined in the file, is added to the model without a message.
+A product that is only used, but not defined in the file, is added to the model by the PPR-DSL library.
 
 ## Build
 

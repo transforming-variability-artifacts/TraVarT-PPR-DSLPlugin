@@ -25,17 +25,10 @@ public class PprModelTransformerImpl implements IModelTransformer<AssemblySequen
 	@Override
 	public FeatureModel transform(final AssemblySequence assemblySequence, final String name,
 			final STRATEGY level, final boolean intermediate) throws NotSupportedVariabilityTypeException {
-		try {
-			if (level == STRATEGY.ROUNDTRIP) {
-				final PprDslToFeatureModelRoundtripTransformer pprDslToFeatureModelRoundtripTransformer = new PprDslToFeatureModelRoundtripTransformer();
-				return pprDslToFeatureModelRoundtripTransformer.transform(assemblySequence, name);
-			}
-			final PprDslToFeatureModelTransformer pprDslToFeatureModelTransformer = new PprDslToFeatureModelTransformer();
-
-			return pprDslToFeatureModelTransformer.transform(assemblySequence, name);
-		} catch (NotSupportedVariabilityTypeException | ReflectiveOperationException e) {
-			throw new NotSupportedVariabilityTypeException(e);
+		if (level == STRATEGY.ROUNDTRIP) {
+			return new PprDslToFeatureModelRoundtripTransformer().transform(assemblySequence, name);
 		}
+		return new PprDslToFeatureModelTransformer().transform(assemblySequence, name);
 	}
 
 	@Override
@@ -43,12 +36,10 @@ public class PprModelTransformerImpl implements IModelTransformer<AssemblySequen
 			final STRATEGY level, final boolean intermediate) throws NotSupportedVariabilityTypeException {
 		try {
 			if (level == STRATEGY.ROUNDTRIP) {
-				final FeatureModelToPprDslRoundtripTransformer featureModelToPprDslRoundtripTransformer = new FeatureModelToPprDslRoundtripTransformer();
-				return featureModelToPprDslRoundtripTransformer.transform(featureModel);
+				return new FeatureModelToPprDslRoundtripTransformer().transform(featureModel);
 			}
-			final FeatureModelToPprDslTransformer featureModelToPprDslTransformer = new FeatureModelToPprDslTransformer();
-			return featureModelToPprDslTransformer.transform(featureModel);
-		} catch (NotSupportedVariabilityTypeException | ReflectiveOperationException e) {
+			return new FeatureModelToPprDslTransformer().transform(featureModel);
+		} catch (ReflectiveOperationException e) {
 			throw new NotSupportedVariabilityTypeException(e);
 		}
 	}

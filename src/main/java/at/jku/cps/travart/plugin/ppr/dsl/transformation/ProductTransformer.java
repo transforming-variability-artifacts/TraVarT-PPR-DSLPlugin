@@ -15,8 +15,7 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
 
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import at.sqi.ppr.model.AssemblySequence;
@@ -26,48 +25,46 @@ import de.vill.model.FeatureModel;
 import de.vill.model.Group.GroupType;
 
 /**
- * Only partial products become features. The other products are the complete
- * products that can be built from them.
+ * Only the parts become features. The other products are the complete products
+ * that can be built from them.
  */
 class ProductTransformer extends ElementTransformer {
 
 	private static final String PRODUCT_ROOT = "product";
 
-	private final AssemblySequence assemblySequence;
+	private final ProductParts parts;
 
 	ProductTransformer(final FeatureModel model, final AssemblySequence assemblySequence) {
-		super(model, PRODUCT_ROOT, assemblySequence.getProducts().values().stream().map(PprElement::new)
-				.filter(PprElement::isPartial).toList());
-		this.assemblySequence = assemblySequence;
+		this(model, new ProductParts(assemblySequence));
 	}
 
-	@Override
-	protected GroupType groupBelowRoot(final PprElement element) {
-		return GroupType.OPTIONAL;
+	private ProductTransformer(final FeatureModel model, final ProductParts parts) {
+		super(model, PRODUCT_ROOT, parts.getParts().stream().map(PprElement::new).toList());
+		this.parts = parts;
 	}
 
+	/**
+	 * A feature can only have one parent, but a part can implement several others or
+	 * be a child of several others. Then it stays below the root, and constraints
+	 * describe what it implements.
+	 */
 	@Override
-	protected void deriveParent(final PprElement element) {
-		super.deriveParent(element);
-		final Product product = assemblySequence.getProducts().get(element.id());
-		if (element.implemented().size() != 1 && !product.getChildren().isEmpty()) {
-			final Set<Feature> children = new HashSet<>();
-			product.getChildren().forEach(child -> children.add(getFeature(child.getId())));
-			TraVarTUtils.addGroup(model, children, getFeature(element.id()), GroupType.OPTIONAL);
-		}
-		// Several implemented products cannot all be the parent
-		element.implemented().forEach(implemented -> addRequires(element.id(), implemented));
-	}
-
-	/** The parts that an abstract complete product requires are in every product. */
-	@Override
-	protected void deriveMandatoryFeatures() {
-		for (final Product product : assemblySequence.getProducts().values()) {
-			if (product.isAbstract() && !new PprElement(product).isPartial()) {
-				product.getRequires().stream().map(PprElement::new).filter(PprElement::isPartial)
-						.forEach(required -> makePathMandatory(getFeature(required.id())));
+	protected void refineTree() {
+		for (final Product part : parts.getParts()) {
+			final List<Product> parents = parts.getParents(part);
+			if (part.getImplementedProducts().isEmpty() && parents.size() == 1
+					&& !isAbove(getFeature(part.getId()), getFeature(parents.get(0).getId()))) {
+				TraVarTUtils.setGroup(model, getFeature(part.getId()), getFeature(parents.get(0).getId()),
+						GroupType.OPTIONAL);
 			}
+			part.getImplementedProducts().forEach(implemented -> addRequires(part.getId(), implemented.getId()));
 		}
+		parts.getCommonParts().forEach(part -> makePathMandatory(getFeature(part.getId())));
+	}
+
+	private boolean isAbove(final Feature feature, final Feature other) {
+		return feature.equals(other)
+				|| TraVarTUtils.hasParentFeature(other) && isAbove(feature, TraVarTUtils.getParentFeature(other));
 	}
 
 	private void makePathMandatory(final Feature feature) {

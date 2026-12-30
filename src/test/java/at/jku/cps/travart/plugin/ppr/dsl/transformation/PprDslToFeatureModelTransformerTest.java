@@ -15,6 +15,7 @@ package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -25,9 +26,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslDeserializer;
+import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslFormat;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 
@@ -102,5 +106,57 @@ class PprDslToFeatureModelTransformerTest {
 	void onlyConcreteResourcesHaveInstances() {
 		assertEquals("1..2147483647", TraVarTUtils.getAttributeValue(feature("Press"), "InstanceNum"));
 		assertFalse(TraVarTUtils.containsAttribute(feature("Robot"), "InstanceNum"));
+	}
+
+	private FeatureModel transform(String text) throws Exception {
+		return new PprModelTransformerImpl().transform(new PprDslDeserializer().deserialize(text, PprDslFormat.DSL_FORMAT),
+				"Factory");
+	}
+
+	@Test
+	void productThatAPartNeedsIsAPart() throws Exception {
+		uvl = transform("""
+				Attribute "partialProduct": { description: "", defaultValue: "false", type: "String" }
+				Product "Filter": { name: "Filter", partialProduct: "true", children: [ "Hull" ], requires: [ "Hull" ] }
+				Product "Hull": { name: "Hull" }
+				""");
+		assertEquals("Filter", feature("Hull").getParentFeature().getFeatureName());
+	}
+
+	@Test
+	void onlyPartsOfAllProductsAreMandatory() throws Exception {
+		uvl = transform("""
+				Attribute "partialProduct": { description: "", defaultValue: "false", type: "String" }
+				Product "Seat": { name: "Seat", partialProduct: "true" }
+				Product "Motor": { name: "Motor", partialProduct: "true" }
+				Product "Bike": { name: "Bike", isAbstract: true, requires: [ "Seat" ] }
+				Product "EBike": { name: "EBike", isAbstract: true, implements: [ "Bike" ], requires: [ "Motor" ] }
+				Product "City": { name: "City", implements: [ "Bike" ] }
+				Product "ECity": { name: "ECity", implements: [ "EBike" ] }
+				""");
+		assertTrue(TraVarTUtils.isMandatory(feature("Seat")));
+		assertFalse(TraVarTUtils.isMandatory(feature("Motor")));
+	}
+
+	@Test
+	void childOfSeveralPartsStaysBelowTheRoot() throws Exception {
+		uvl = transform("""
+				Attribute "partialProduct": { description: "", defaultValue: "false", type: "String" }
+				Product "Screw": { name: "Screw", partialProduct: "true" }
+				Product "Door": { name: "Door", partialProduct: "true", children: [ "Screw" ], requires: [ "Screw" ] }
+				Product "Roof": { name: "Roof", partialProduct: "true", children: [ "Screw" ], requires: [ "Screw" ] }
+				""");
+		assertEquals("product", feature("Screw").getParentFeature().getFeatureName());
+		assertTrue(constraints().containsAll(List.of("Door => Screw", "Roof => Screw")));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			// B does not exist
+			"Product \"A\": { name: \"A\" }\nConstraint \"C\": { definition: \"A, B -> A implies B\" }",
+			// The same name for two elements
+			"Resource \"A\": { name: \"A\" }\nProcess \"A\": { name: \"A\" }"})
+	void modelThatWouldLoseSomethingIsReported(String text) {
+		assertThrows(NotSupportedVariabilityTypeException.class, () -> transform(text));
 	}
 }
