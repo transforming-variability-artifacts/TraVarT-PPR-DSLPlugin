@@ -192,8 +192,8 @@ public class FeatureModelToPprDslRoundtripTransformer {
 
 			if (sourceLiteral instanceof LiteralConstraint && targetLiteral instanceof LiteralConstraint) {
 				// node is an implies --> requires attribute
-				final Product sourceProduct = getProductFromId(((LiteralConstraint) sourceLiteral).getLiteral());
-				final Product targetProduct = getProductFromId(((LiteralConstraint) targetLiteral).getLiteral());
+				final Product sourceProduct = getProductFromId(TraVarTUtils.getLiteralName((LiteralConstraint) sourceLiteral));
+				final Product targetProduct = getProductFromId(TraVarTUtils.getLiteralName((LiteralConstraint) targetLiteral));
 				sourceProduct.getRequires().add(targetProduct);
 			} else {
 				// TODO: create constraint from it
@@ -205,8 +205,8 @@ public class FeatureModelToPprDslRoundtripTransformer {
 			final Constraint targetLiteral = constraint.getConstraintSubParts().get(1);
 			if (sourceLiteral instanceof LiteralConstraint && targetLiteral instanceof LiteralConstraint) {
 				// node is an excludes --> excludes attribute
-				final Product sourceProduct = getProductFromId(((LiteralConstraint) sourceLiteral).getLiteral());
-				final Product targetProduct = getProductFromId(((LiteralConstraint) targetLiteral).getLiteral());
+				final Product sourceProduct = getProductFromId(TraVarTUtils.getLiteralName((LiteralConstraint) sourceLiteral));
+				final Product targetProduct = getProductFromId(TraVarTUtils.getLiteralName((LiteralConstraint) targetLiteral));
 				sourceProduct.getExcludes().add(targetProduct);
 			} else {
 				// TODO: create constraint from it

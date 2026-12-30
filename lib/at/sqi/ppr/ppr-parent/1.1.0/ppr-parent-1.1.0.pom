@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Licensed to the Apache Software Foundation (ASF) under one
+    or more contributor license agreements.  See the NOTICE file
+    distributed with this work for additional information
+    regarding copyright ownership.  The ASF licenses this file
+    to you under the Apache License, Version 2.0 (the
+    "License"); you may not use this file except in compliance
+    with the License.  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied.  See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+--><project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  
+  <artifactId>ppr-parent</artifactId>
+  <groupId>at.sqi.ppr</groupId>
+  <version>1.1.0</version>
+  <packaging>pom</packaging>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>http://www.apache.org/licenses/LICENSE-2.0</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <groupId>org.apache.maven.plugins</groupId>
+          <version>${mvn.compiler.plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <groupId>org.apache.maven.plugins</groupId>
+          <version>${mvn.surefire.plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-failsafe-plugin</artifactId>
+          <groupId>org.apache.maven.plugins</groupId>
+          <version>${mvn.surefire.plugin.version}</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-checkstyle-plugin</artifactId>
+          <groupId>org.apache.maven.plugins</groupId>
+          <version>${mvn.checkstyle.plugin.version}</version>
+          <dependencies>
+            <dependency>
+              <groupId>com.puppycrawl.tools</groupId>
+              <artifactId>checkstyle</artifactId>
+              <version>10.5.0</version>
+            </dependency>
+          </dependencies>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+
+    <plugins>
+      <plugin>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <configuration>
+          <configLocation>google_checks.xml</configLocation>
+          <consoleOutput>true</consoleOutput>
+          <enableRSS>false</enableRSS>
+          <enableRulesSummary>true</enableRulesSummary>
+          <failsOnError>true</failsOnError>
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
+          <linkXRef>false</linkXRef>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>checkstyle</goal>
+            </goals>
+            <id>check</id>
+            <phase>validate</phase>
+          </execution>
+        </executions>
+        <groupId>org.apache.maven.plugins</groupId>
+      </plugin>
+      <plugin>
+        <groupId>org.jasig.maven</groupId>
+        <artifactId>notice-maven-plugin</artifactId>
+        <version>${mvn.notice.plugin.version}</version>
+        <configuration>
+          <noticeTemplate>https://bitbucket.org/tuw-qse/tuwqse-etc/raw/master/notice/tuwqse-apache2/NOTICE.template
+          </noticeTemplate>
+          <licenseMapping>
+            <param>https://bitbucket.org/tuw-qse/tuwqse-etc/raw/master/notice/license-mappings.xml</param>
+          </licenseMapping>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-release-plugin</artifactId>
+        <version>${mvn.release.plugin.version}</version>
+        <configuration>
+          <mavenExecutorId>forked-path</mavenExecutorId>
+          <useReleaseProfile>false</useReleaseProfile>
+          <arguments>-Prelease -Dgpg.useagent=${gpg.useagent}</arguments>
+          <autoVersionSubmodules>true</autoVersionSubmodules>
+          <tagNameFormat>v@{project.version}</tagNameFormat>
+          <preparationGoals>clean install</preparationGoals>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>com.mycila</groupId>
+        <artifactId>license-maven-plugin</artifactId>
+        <version>${mvn.license.plugin.version}</version>
+        <configuration>
+          <header>https://bitbucket.org/tuw-qse/tuwqse-etc/raw/master/license/tuwqse-apache2/header.txt</header>
+          <strictCheck>true</strictCheck>
+          <excludes>
+            <exclude>.gitignore</exclude>
+            <exclude>LICENSE</exclude>
+            <exclude>NOTICE</exclude>
+            <exclude>**/assembly-sequences/**</exclude>
+            <exclude>**/src/test/resources/**</exclude>
+            <exclude>**/README.md</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <artifactId>jaxb-api</artifactId>
+        <groupId>javax.xml.bind</groupId>
+        <version>${jaxb.version}</version>
+      </dependency>
+      <dependency>
+        <artifactId>jaxb-runtime</artifactId>
+        <groupId>org.glassfish.jaxb</groupId>
+        <version>${jaxb.version}</version>
+      </dependency>
+      <dependency>
+        <artifactId>junit-jupiter</artifactId>
+        <groupId>org.junit.jupiter</groupId>
+        <scope>test</scope>
+        <version>${junit.version}</version>
+      </dependency>
+      <dependency>
+        <artifactId>mockito-all</artifactId>
+        <groupId>org.mockito</groupId>
+        <scope>test</scope>
+        <version>${mockito.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+
+  <modules>
+    <module>ppr-dsl</module>
+    <module>ppr-model</module>
+  </modules>
+
+  <properties>
+    <jaxb.version>2.3.1</jaxb.version>
+    <jmh.version>1.25.2</jmh.version>
+    <junit.version>5.5.2</junit.version>
+    <slf4j.version>1.7.36</slf4j.version>
+
+    <maven.compiler.source>11</maven.compiler.source>
+    <maven.compiler.target>11</maven.compiler.target>
+    <mockito.version>1.9.5</mockito.version>
+    <mvn.assembly.plugin.version>3.3.0</mvn.assembly.plugin.version>
+
+    <mvn.checkstyle.plugin.version>3.2.0</mvn.checkstyle.plugin.version>
+    <mvn.compiler.plugin.version>3.8.1</mvn.compiler.plugin.version>
+    <mvn.gpg.plugin.version>1.6</mvn.gpg.plugin.version>
+    <mvn.jacoco.plugin.version>0.8.6</mvn.jacoco.plugin.version>
+    <mvn.javadoc.plugin.version>3.4.0</mvn.javadoc.plugin.version>
+    <mvn.license.plugin.version>4.1</mvn.license.plugin.version>
+    <mvn.notice.plugin.version>2.0.0</mvn.notice.plugin.version>
+    <mvn.release.plugin.version>3.0.0-M7</mvn.release.plugin.version>
+    <mvn.source.plugin.version>3.2.1</mvn.source.plugin.version>
+    <mvn.surefire.plugin.version>2.22.2</mvn.surefire.plugin.version>
+
+    <postgres.version>42.2.9</postgres.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <gpg.useagent>true</gpg.useagent>
+  </properties>
+
+  <scm>
+    <connection>scm:git:git://bitbucket.org:tuw-qse/ppr-dsl.git</connection>
+    <developerConnection>scm:git:git@bitbucket.org:tuw-qse/ppr-dsl.git</developerConnection>
+    <url>https://bitbucket.org/tuw-qse/ppr-dsl</url>
+    <tag>v1.1.0</tag>
+  </scm>
+
+  
+
+  
+
+  <distributionManagement>
+    <repository>
+      <id>cdl-sqi.ifs.tuwien.ac.at-libs-release</id>
+      <name>cdl-sqi.ifs.tuwien.ac.at-releases</name>
+      <url>${distribution.release.url}</url>
+    </repository>
+    <snapshotRepository>
+      <id>cdl-sqi.ifs.tuwien.ac.at-libs-snapshot</id>
+      <name>cdl-sqi.ifs.tuwien.ac.at-snapshots</name>
+      <url>${distribution.snapshot.url}</url>
+    </snapshotRepository>
+  </distributionManagement>
+
+  <profiles>
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>${mvn.source.plugin.version}</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>${mvn.javadoc.plugin.version}</version>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin> -->
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>${mvn.gpg.plugin.version}</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>com.mycila</groupId>
+            <artifactId>license-maven-plugin</artifactId>
+            <version>${mvn.license.plugin.version}</version>
+            <executions>
+              <execution>
+                <id>check-license</id>
+                <phase>validate</phase>
+                <goals>
+                  <goal>check</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.jasig.maven</groupId>
+            <artifactId>notice-maven-plugin</artifactId>
+            <version>${mvn.notice.plugin.version}</version>
+            <executions>
+              <execution>
+                <id>check-notice</id>
+                <phase>validate</phase>
+                <goals>
+                  <goal>check</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+
+</project>

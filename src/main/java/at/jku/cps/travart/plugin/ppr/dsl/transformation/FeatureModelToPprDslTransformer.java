@@ -58,12 +58,6 @@ public class FeatureModelToPprDslTransformer {
 	private AssemblySequence asq;
 	private Set<Map<IConfigurable, Boolean>> samples;
 
-//    public AssemblySequence transform(final FeatureModel model, final Set<Map<IConfigurable, Boolean>> samples)
-//            throws NotSupportedVariabilityTypeException {
-//        this.samples = samples;
-//        return this.transform(model);
-//    }
-
 	public AssemblySequence transform(final FeatureModel model)
 			throws NotSupportedVariabilityTypeException, ReflectiveOperationException {
 		try {
@@ -253,9 +247,9 @@ public class FeatureModelToPprDslTransformer {
 					TraVarTUtils.buildFormulaFromConstraint(constraint, new FormulaFactory()).cnf());
 			if (TraVarTUtils.isRequires(cnf) || TraVarTUtils.isExcludes(cnf)) {
 				final Product left = PprDslUtils.getProduct(asq,
-						((LiteralConstraint) TraVarTUtils.getLeftConstraint(cnf)).getLiteral());
+						TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getLeftConstraint(cnf)));
 				final Product right = PprDslUtils.getProduct(asq,
-						((LiteralConstraint) TraVarTUtils.getRightConstraint(cnf)).getLiteral());
+						TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getRightConstraint(cnf)));
 				if (left != null && right != null && !left.getRequires().contains(right)) {
 					if (TraVarTUtils.isRequires(cnf)) {
 						left.getRequires().add(right);
@@ -323,8 +317,8 @@ public class FeatureModelToPprDslTransformer {
 
 	private void deriveProductsFromSamples(final FeatureModel fm) throws NotSupportedVariabilityTypeException {
 		if (samples == null) {
-			// TODO: this is supposed to be FeatureIDE Feature Model
-//            this.samples = sampler.sampleValidConfigurations(fm);
+			throw new NotSupportedVariabilityTypeException(
+					"UVL to PPR-DSL with the strategy ONE_WAY is not supported yet, because it needs configurations of the model");
 		}
 		if (!samples.isEmpty()) {
 			// create abstract base product for samples

@@ -30,12 +30,10 @@ import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import at.sqi.ppr.model.AssemblySequence;
 import at.sqi.ppr.model.NamedObject;
 import at.sqi.ppr.model.product.Product;
-import de.vill.model.Attribute;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 import de.vill.model.Group;
 import de.vill.model.constraint.ImplicationConstraint;
-import de.vill.model.constraint.LiteralConstraint;
 import de.vill.model.constraint.NotConstraint;
 
 public class PprDslToFeatureModelRoundtripTransformer {
@@ -64,7 +62,7 @@ public class PprDslToFeatureModelRoundtripTransformer {
 		for (final Product product : asq.getProducts().values()) {
 			final Feature feature = new Feature(product.getId());
 			if (product.isAbstract()) {
-				feature.getAttributes().put(ABSTRACT_ATTRIBUTE, new Attribute<>(ABSTRACT_ATTRIBUTE, Boolean.TRUE));
+				TraVarTUtils.addAttribute(feature, ABSTRACT_ATTRIBUTE, Boolean.TRUE);
 			}
 			storeNameAttributeAsProperty(feature, product.getName());
 			storeChildrenAttributeAsProperty(feature, product.getChildren());
@@ -93,8 +91,8 @@ public class PprDslToFeatureModelRoundtripTransformer {
 					final Feature impFeature = model.getFeatureMap().get(implemented.getId());
 					assert impFeature != null;
 					if (!TraVarTUtils.isParentOf(feature, impFeature)) {
-						constraints.add(new ImplicationConstraint(new LiteralConstraint(feature.getFeatureName()),
-								new LiteralConstraint(impFeature.getFeatureName())));
+						constraints.add(new ImplicationConstraint(TraVarTUtils.createLiteral(feature.getFeatureName()),
+								TraVarTUtils.createLiteral(impFeature.getFeatureName())));
 					}
 				}
 			}
@@ -113,8 +111,8 @@ public class PprDslToFeatureModelRoundtripTransformer {
 				final Feature parent = model.getFeatureMap().get(required.getId());
 				assert parent != null;
 				if (!TraVarTUtils.isParentOf(child, parent)) {
-					constraints.add(new ImplicationConstraint(new LiteralConstraint(child.getFeatureName()),
-							new LiteralConstraint(parent.getFeatureName())));
+					constraints.add(new ImplicationConstraint(TraVarTUtils.createLiteral(child.getFeatureName()),
+							TraVarTUtils.createLiteral(parent.getFeatureName())));
 				}
 			}
 			// excludes constraints
@@ -122,8 +120,8 @@ public class PprDslToFeatureModelRoundtripTransformer {
 				final Feature parent = model.getFeatureMap().get(excluded.getId());
 				assert parent != null;
 				if (!TraVarTUtils.isParentOf(child, parent)) {
-					constraints.add(new ImplicationConstraint(new LiteralConstraint(child.getFeatureName()),
-							new NotConstraint(new LiteralConstraint(parent.getFeatureName()))));
+					constraints.add(new ImplicationConstraint(TraVarTUtils.createLiteral(child.getFeatureName()),
+							new NotConstraint(TraVarTUtils.createLiteral(parent.getFeatureName()))));
 				}
 			}
 		}
@@ -131,51 +129,41 @@ public class PprDslToFeatureModelRoundtripTransformer {
 
 	private void storeNameAttributeAsProperty(final Feature feature, final String name) {
 		if (name != null) {
-			feature.getAttributes().put(NAME_ATTRIBUTE_KEY, new Attribute<>(NAME_ATTRIBUTE_KEY, name));
+			TraVarTUtils.addAttribute(feature, NAME_ATTRIBUTE_KEY, name);
 		}
 	}
 
 	private void storeCustomAttributesAsProperty(final Feature feature, final NamedObject attribute) {
 		// mandatory
-		feature.getAttributes().put(ATTRIBUTE_ID_KEY_PRAEFIX + attribute.getName(),
-				new Attribute<>(ATTRIBUTE_ID_KEY_PRAEFIX + attribute.getName(), attribute.getName()));
-		feature.getAttributes().put(ATTRIBUTE_DESCRIPTION_KEY_PRAEFIX + attribute.getName(),
-				new Attribute<>(ATTRIBUTE_DESCRIPTION_KEY_PRAEFIX + attribute.getName(), attribute.getDescription()));
-		feature.getAttributes().put(ATTRIBUTE_TYPE_KEY_PRAEFIX + attribute.getName(),
-				new Attribute<>(ATTRIBUTE_TYPE_KEY_PRAEFIX + attribute.getName(), attribute.getType()));
-		feature.getAttributes().put(ATTRIBUTE_DEFAULT_VALUE_KEY_PRAEFIX + attribute.getName(),
-				new Attribute<>(ATTRIBUTE_DEFAULT_VALUE_KEY_PRAEFIX + attribute.getName(),
-						attribute.getDefaultValueObject().toString()));
+		TraVarTUtils.addAttribute(feature, ATTRIBUTE_ID_KEY_PRAEFIX + attribute.getName(), attribute.getName());
+		TraVarTUtils.addAttribute(feature, ATTRIBUTE_DESCRIPTION_KEY_PRAEFIX + attribute.getName(), attribute.getDescription());
+		TraVarTUtils.addAttribute(feature, ATTRIBUTE_TYPE_KEY_PRAEFIX + attribute.getName(), attribute.getType());
+		TraVarTUtils.addAttribute(feature, ATTRIBUTE_DEFAULT_VALUE_KEY_PRAEFIX + attribute.getName(),
+				attribute.getDefaultValueObject().toString());
 		// optional
 		if (attribute.getUnit() != null) {
-			feature.getAttributes().put(ATTRIBUTE_UNIT_KEY_PRAEFIX + attribute.getName(),
-					new Attribute<>(ATTRIBUTE_UNIT_KEY_PRAEFIX + attribute.getName(), attribute.getUnit()));
+			TraVarTUtils.addAttribute(feature, ATTRIBUTE_UNIT_KEY_PRAEFIX + attribute.getName(), attribute.getUnit());
 		}
 		if (attribute.getValueObject() != null) {
-			feature.getAttributes().put(ATTRIBUTE_VALUE_KEY_PRAEFIX + attribute.getName(), new Attribute<>(
-					ATTRIBUTE_VALUE_KEY_PRAEFIX + attribute.getName(), attribute.getValueObject().toString()));
+			TraVarTUtils.addAttribute(feature, ATTRIBUTE_VALUE_KEY_PRAEFIX + attribute.getName(), attribute.getValueObject().toString());
 		}
 	}
 
 	private void storeImplementedProductsAsProperties(final Feature feature, final List<Product> implementedProducts) {
 		// store the size of implemented products
-		feature.getAttributes().put(IMPLEMENTED_PRODUCTS_LIST_SIZE,
-				new Attribute<>(IMPLEMENTED_PRODUCTS_LIST_SIZE, implementedProducts.size()));
+		TraVarTUtils.addAttribute(feature, IMPLEMENTED_PRODUCTS_LIST_SIZE, implementedProducts.size());
 		// store the names of the implemented products
 		for (int i = 0; i < implementedProducts.size(); i++) {
-			feature.getAttributes().put(IMPLEMENTED_PRODUCTS_LIST_NAME_NR_ + i,
-					new Attribute<>(IMPLEMENTED_PRODUCTS_LIST_NAME_NR_ + i, implementedProducts.get(i).getId()));
+			TraVarTUtils.addAttribute(feature, IMPLEMENTED_PRODUCTS_LIST_NAME_NR_ + i, implementedProducts.get(i).getId());
 		}
 	}
 
 	private void storeChildrenAttributeAsProperty(final Feature feature, final List<Product> childProducts) {
 		// store the size of child products
-		feature.getAttributes().put(CHILDREN_PRODUCTS_LIST_SIZE,
-				new Attribute<>(CHILDREN_PRODUCTS_LIST_SIZE, childProducts.size()));
+		TraVarTUtils.addAttribute(feature, CHILDREN_PRODUCTS_LIST_SIZE, childProducts.size());
 		// store the names of the implemented products
 		for (int i = 0; i < childProducts.size(); i++) {
-			feature.getAttributes().put(CHILDREN_PRODUCTS_LIST_NAME_NR_ + i,
-					new Attribute<>(CHILDREN_PRODUCTS_LIST_NAME_NR_ + i, childProducts.get(i).getId()));
+			TraVarTUtils.addAttribute(feature, CHILDREN_PRODUCTS_LIST_NAME_NR_ + i, childProducts.get(i).getId());
 		}
 	}
 }

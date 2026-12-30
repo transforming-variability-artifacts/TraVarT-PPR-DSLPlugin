@@ -1,85 +1,120 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xmlns="http://maven.apache.org/POM/4.0.0"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
+	xmlns="http://maven.apache.org/POM/4.0.0"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>at.jku.cps.travart.plugin</groupId>
+	<version>0.1.0-SNAPSHOT</version>
+	<artifactId>ppr-dsl-plugin</artifactId>
+	<name>PPR-DSL plugin for TraVarT</name>
+	<description>Plugin that adds the Product-Process-Resource Domain-Specific Language (PPR-DSL) to TraVarT</description>
 
-    <groupId>at.jku.cps.travart.plugin</groupId>
-    <artifactId>ppr-dsl-plugin</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
-    <packaging>jar</packaging>
+	<properties>
+		<maven.compiler.source>21</maven.compiler.source>
+		<maven.compiler.target>21</maven.compiler.target>
+		<plugin.id>ppr-dsl-plugin</plugin.id>
+		<plugin.class>at.jku.cps.travart.plugin.ppr.dsl.PPRDSLPlugin</plugin.class>
+		<plugin.version>${project.version}</plugin.version>
+		<plugin.provider>CPS</plugin.provider>
+		<javadoc.disabled>true</javadoc.disabled>
+		<deploy.disabled>true</deploy.disabled>
+		<source.disabled>true</source.disabled>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+		<checkstyle-maven-plugin.version>3.6.0</checkstyle-maven-plugin.version>
+		<checkstyle.version>14.5.0</checkstyle.version>
+	</properties>
 
-    <properties>
-        <maven.compiler.source>11</maven.compiler.source>
-        <maven.compiler.target>11</maven.compiler.target>
-        <plugin.id>ppr-dsl-plugin</plugin.id>
-        <plugin.class>at.jku.cps.travart.plugin.ppr.dsl.PPRDSLPlugin</plugin.class>
-        <plugin.version>0.0.1</plugin.version>
-        <plugin.provider>CPS</plugin.provider>
-        <plugin.dependencies/>
-        <javadoc.disabled>true</javadoc.disabled>
-        <deploy.disabled>true</deploy.disabled>
-        <source.disabled>true</source.disabled>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    	<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <checkstyle-maven-plugin.version>3.6.0</checkstyle-maven-plugin.version>
-    </properties>
+	<repositories>
+		<!-- The PPR-DSL library is not on Maven Central. Alternative to lib: the server of TU Wien,
+			https://cdl-sqi.ifs.tuwien.ac.at/artifactory/libs-release, see README.md -->
+		<repository>
+			<id>ppr-dsl-lib</id>
+			<url>file://${project.basedir}/lib</url>
+		</repository>
+	</repositories>
 
-    <dependencies>
-        <!-- https://mvnrepository.com/artifact/org.pf4j/pf4j -->
-        <dependency>
-            <groupId>org.pf4j</groupId>
-            <artifactId>pf4j</artifactId>
-            <version>3.15.0</version>
-            <scope>provided</scope>
-        </dependency>
-        <!--TraVarT Core-->
-        <dependency>
-            <groupId>at.jku.cps</groupId>
-            <artifactId>travart-core</artifactId>
-            <version>1.0-SNAPSHOT</version>
-            <scope>provided</scope>
-        </dependency>
-        <!--UVL Parser-->
-         <dependency>
-            <groupId>de.vill</groupId>
-            <artifactId>uvl-parser</artifactId>
-            <version>1.0-SNAPSHOT</version>
-            <scope>provided</scope>
-        </dependency>
-        <!--PPR DSL-->
-        <dependency>
-    		<groupId>at.sqi.ppr</groupId>
-    		<artifactId>ppr-dsl</artifactId>
-    		<version>1.1.0</version>
+	<dependencies>
+		<dependency>
+			<groupId>at.sqi.ppr</groupId>
+			<artifactId>ppr-dsl</artifactId>
+			<version>1.1.0</version>
+			<exclusions>
+				<!-- Only used by parts of the library that the plugin does not need, e.g., the export of graphics -->
+				<exclusion>
+					<groupId>*</groupId>
+					<artifactId>*</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
-        <!-- junit -->
+		<!-- Named here, because the exclusion above also excludes it -->
+		<dependency>
+			<groupId>at.sqi.ppr</groupId>
+			<artifactId>ppr-model</artifactId>
+			<version>1.1.0</version>
+			<exclusions>
+				<exclusion>
+					<groupId>*</groupId>
+					<artifactId>*</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- https://mvnrepository.com/artifact/org.pf4j/pf4j -->
+		<dependency>
+			<groupId>org.pf4j</groupId>
+			<artifactId>pf4j</artifactId>
+			<version>3.16.1</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>at.jku.cps</groupId>
+			<artifactId>travart-core</artifactId>
+			<version>0.1.0-SNAPSHOT</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.github.universal-variability-language</groupId>
+			<artifactId>fm-metamodel</artifactId>
+			<version>1.1.1</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.logicng</groupId>
+			<artifactId>logicng-j11</artifactId>
+			<version>2.4.3</version>
+			<scope>provided</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.junit.jupiter</groupId>
 			<artifactId>junit-jupiter</artifactId>
-			<version>6.1.1</version>
-		</dependency>
-		<dependency>
-			<groupId>org.junit.jupiter</groupId>
-			<artifactId>junit-jupiter-params</artifactId>
-			<version>6.1.1</version>
+			<version>6.1.3</version>
 			<scope>test</scope>
 		</dependency>
-    </dependencies>
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-deploy-plugin</artifactId>
-                <configuration>
-                    <skip>true</skip>
-                </configuration>
-                <version>3.1.4</version>
-            </plugin>
-            <plugin>
+	</dependencies>
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.6.0</version>
+				<dependencies>
+					<dependency>
+						<groupId>org.junit.jupiter</groupId>
+						<artifactId>junit-jupiter-engine</artifactId>
+						<version>6.1.3</version>
+					</dependency>
+				</dependencies>
+			</plugin>
+			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-checkstyle-plugin</artifactId>
 				<version>${checkstyle-maven-plugin.version}</version>
+				<dependencies>
+					<dependency>
+						<groupId>com.puppycrawl.tools</groupId>
+						<artifactId>checkstyle</artifactId>
+						<version>${checkstyle.version}</version>
+					</dependency>
+				</dependencies>
 				<configuration>
 					<configLocation>${project.basedir}/checkstyle.xml</configLocation>
 				</configuration>
@@ -91,58 +126,63 @@
 					</execution>
 				</executions>
 			</plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-assembly-plugin</artifactId>
-                <version>3.8.0</version>
-                <configuration>
-                    <descriptorRefs>
-                        <descriptorRef>jar-with-dependencies</descriptorRef>
-                    </descriptorRefs>
-                    <finalName>${project.artifactId}-${project.version}-all</finalName>
-                    <appendAssemblyId>false</appendAssemblyId>
-                    <attach>false</attach>
-                    <archive>
-                        <manifest>
-                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
-                            <addDefaultSpecificationEntries>true</addDefaultSpecificationEntries>
-                        </manifest>
-                        <manifestEntries>
-                            <Plugin-Id>${plugin.id}</Plugin-Id>
-                            <Plugin-Version>${plugin.version}</Plugin-Version>
-                            <Plugin-Provider>${plugin.provider}</Plugin-Provider>
-                            <Plugin-Class>${plugin.class}</Plugin-Class>
-                            <Plugin-Dependencies>${plugin.dependencies}</Plugin-Dependencies>
-                        </manifestEntries>
-                    </archive>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>make-assembly</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>single</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.15.0</version>
-                <configuration>
-                    <annotationProcessors>
-                        <annotationProcessor>org.pf4j.processor.ExtensionAnnotationProcessor</annotationProcessor>
-                    </annotationProcessors>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
-    <repositories>
-        <repository>
-        	<id>cdl-sqi</id>
-        	<name>CLD-SQI Artifactory-releases</name>
-        	<url>https://cdl-sqi.ifs.tuwien.ac.at/artifactory/libs-release</url>
-    	</repository>
-    </repositories>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-deploy-plugin</artifactId>
+				<configuration>
+					<skip>true</skip>
+				</configuration>
+				<version>3.2.0</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-assembly-plugin</artifactId>
+				<version>3.8.0</version>
+				<configuration>
+					<descriptorRefs>
+						<descriptorRef>jar-with-dependencies</descriptorRef>
+					</descriptorRefs>
+					<finalName>${project.artifactId}-${project.version}-plugin</finalName>
+					<appendAssemblyId>false</appendAssemblyId>
+					<attach>false</attach>
+					<archive>
+						<manifest>
+							<addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+							<addDefaultSpecificationEntries>true</addDefaultSpecificationEntries>
+						</manifest>
+						<manifestEntries>
+							<Plugin-Id>${plugin.id}</Plugin-Id>
+							<Plugin-Version>${plugin.version}</Plugin-Version>
+							<Plugin-Provider>${plugin.provider}</Plugin-Provider>
+							<Plugin-Class>${plugin.class}</Plugin-Class>
+						</manifestEntries>
+					</archive>
+				</configuration>
+				<executions>
+					<execution>
+						<id>make-assembly</id>
+						<phase>package</phase>
+						<goals>
+							<goal>single</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.16.0</version>
+				<configuration>
+					<compilerArgs>
+						<arg>-Xlint:rawtypes,unchecked</arg>
+					</compilerArgs>
+					<annotationProcessors>
+						<annotationProcessor>
+							org.pf4j.processor.ExtensionAnnotationProcessor
+						</annotationProcessor>
+					</annotationProcessors>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
 </project>

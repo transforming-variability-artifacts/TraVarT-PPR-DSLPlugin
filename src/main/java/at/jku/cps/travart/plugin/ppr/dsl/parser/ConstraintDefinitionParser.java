@@ -18,7 +18,6 @@ import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 import de.vill.model.constraint.AndConstraint;
 import de.vill.model.constraint.ImplicationConstraint;
-import de.vill.model.constraint.LiteralConstraint;
 import de.vill.model.constraint.NotConstraint;
 import de.vill.model.constraint.OrConstraint;
 import de.vill.model.constraint.ParenthesisConstraint;
@@ -120,9 +119,9 @@ public class ConstraintDefinitionParser {
 						throw new ParserException(new NullPointerException(
 								String.format("feature with identifier %s is not found (null)", symbol)));
 					}
-					n = new LiteralConstraint(TraVarTUtils.getFeatureName(TraVarTUtils.getRoot(fm)));
+					n = TraVarTUtils.createLiteral(TraVarTUtils.getFeatureName(TraVarTUtils.getRoot(fm)));
 				} else {
-					n = new LiteralConstraint(TraVarTUtils.getFeatureName(feature));
+					n = TraVarTUtils.createLiteral(TraVarTUtils.getFeatureName(feature));
 				}
 			}
 			nextSymbol();

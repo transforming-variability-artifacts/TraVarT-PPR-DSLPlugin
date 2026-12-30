@@ -18,7 +18,7 @@ public class PprModelTransformerImpl implements IModelTransformer<AssemblySequen
 
 	@Override
 	public FeatureModel transform(final AssemblySequence assemblySequence, final String name,
-			final STRATEGY level) throws NotSupportedVariabilityTypeException {
+			final STRATEGY level, final boolean intermediate) throws NotSupportedVariabilityTypeException {
 		try {
 			if (level == STRATEGY.ROUNDTRIP) {
 				final PprDslToFeatureModelRoundtripTransformer pprDslToFeatureModelRoundtripTransformer = new PprDslToFeatureModelRoundtripTransformer();
@@ -34,7 +34,7 @@ public class PprModelTransformerImpl implements IModelTransformer<AssemblySequen
 
 	@Override
 	public AssemblySequence transform(final FeatureModel featureModel, final String name,
-			final STRATEGY level) throws NotSupportedVariabilityTypeException {
+			final STRATEGY level, final boolean intermediate) throws NotSupportedVariabilityTypeException {
 		try {
 			if (level == STRATEGY.ROUNDTRIP) {
 				final FeatureModelToPprDslRoundtripTransformer featureModelToPprDslRoundtripTransformer = new FeatureModelToPprDslRoundtripTransformer();

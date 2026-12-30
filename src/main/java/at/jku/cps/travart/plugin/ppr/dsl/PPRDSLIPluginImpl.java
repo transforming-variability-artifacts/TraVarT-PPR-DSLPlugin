@@ -9,49 +9,54 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl;
 
-import java.util.Collections;
 import java.util.List;
 
 import org.pf4j.Extension;
 
+import at.jku.cps.travart.core.common.IDeserializer;
 import at.jku.cps.travart.core.common.IModelTransformer;
 import at.jku.cps.travart.core.common.IPlugin;
-import at.jku.cps.travart.core.common.IReader;
+import at.jku.cps.travart.core.common.ISerializer;
 import at.jku.cps.travart.core.common.IStatistics;
-import at.jku.cps.travart.core.common.IWriter;
-import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslReader;
-import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslWriter;
+import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslDeserializer;
+import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslFormat;
+import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslSerializer;
 import at.jku.cps.travart.plugin.ppr.dsl.transformation.PprModelTransformerImpl;
+import at.sqi.ppr.model.AssemblySequence;
 
 @Extension
-@SuppressWarnings("rawtypes")
-public class PPRDSLIPluginImpl implements IPlugin {
+public class PPRDSLIPluginImpl implements IPlugin<AssemblySequence> {
 
 	public static final String ID = "ppr-dsl-plugin";
 
 	@Override
-	public IModelTransformer getTransformer() {
+	public IModelTransformer<AssemblySequence> getTransformer() {
 		return new PprModelTransformerImpl();
 	}
 
 	@Override
-	public IReader getReader() {
-		return new PprDslReader();
+	public IDeserializer<AssemblySequence> getDeserializer() {
+		return new PprDslDeserializer();
 	}
 
 	@Override
-	public IWriter getWriter() {
-		return new PprDslWriter();
+	public ISerializer<AssemblySequence> getSerializer() {
+		return new PprDslSerializer();
 	}
 
 	@Override
 	public String getName() {
-		return "PPR-DSL";
+		return PprDslFormat.LANGUAGE_NAME;
+	}
+
+	@Override
+	public String getAbbreviation() {
+		return PprDslFormat.LANGUAGE_NAME;
 	}
 
 	@Override
 	public String getVersion() {
-		return "0.0.1";
+		return "0.1.0-SNAPSHOT";
 	}
 
 	@Override
@@ -61,11 +66,11 @@ public class PPRDSLIPluginImpl implements IPlugin {
 
 	@Override
 	public List<String> getSupportedFileExtensions() {
-		return Collections.unmodifiableList(List.of(".dsl"));
+		return List.of(PprDslFormat.FILE_EXTENSION);
 	}
 
 	@Override
-	public IStatistics getStatistics() {
+	public IStatistics<AssemblySequence> getStatistics() {
 		// TODO Auto-generated method stub
 		return null;
 	}

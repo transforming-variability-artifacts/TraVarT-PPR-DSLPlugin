@@ -59,7 +59,7 @@ public class PprDslToFeatureModelTransformer {
 							.getLiterals(TraVarTUtils.getRightConstraint(constraint));
 					for (de.vill.model.constraint.Constraint lit : literals) {
 						if (lit instanceof LiteralConstraint) {
-							Feature f = TraVarTUtils.getFeature(fm, ((LiteralConstraint) lit).getLiteral());
+							Feature f = TraVarTUtils.getFeature(fm, TraVarTUtils.getLiteralName((LiteralConstraint) lit));
 							TraVarTUtils.setGroup(fm, f, f.getParentFeature(), Group.GroupType.MANDATORY);
 						}
 					}
@@ -78,6 +78,6 @@ public class PprDslToFeatureModelTransformer {
 		if (!(left instanceof LiteralConstraint)) {
 			return false;
 		}
-		return TraVarTUtils.isRoot(TraVarTUtils.getFeature(fm, ((LiteralConstraint) left).getLiteral()));
+		return TraVarTUtils.isRoot(TraVarTUtils.getFeature(fm, TraVarTUtils.getLiteralName((LiteralConstraint) left)));
 	}
 }
