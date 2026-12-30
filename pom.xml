@@ -25,8 +25,7 @@
 	</properties>
 
 	<repositories>
-		<!-- The PPR-DSL library is not on Maven Central. Alternative to lib: the server of TU Wien,
-			https://cdl-sqi.ifs.tuwien.ac.at/artifactory/libs-release, see README.md -->
+		<!-- The PPR-DSL library is not on Maven Central, and this version contains our fixes, see README.md -->
 		<repository>
 			<id>ppr-dsl-lib</id>
 			<url>file://${project.basedir}/lib</url>
@@ -37,7 +36,7 @@
 		<dependency>
 			<groupId>at.sqi.ppr</groupId>
 			<artifactId>ppr-dsl</artifactId>
-			<version>1.1.0</version>
+			<version>1.1.0-travart1</version>
 			<exclusions>
 				<!-- Only used by parts of the library that the plugin does not need, e.g., the export of graphics -->
 				<exclusion>
@@ -50,7 +49,7 @@
 		<dependency>
 			<groupId>at.sqi.ppr</groupId>
 			<artifactId>ppr-model</artifactId>
-			<version>1.1.0</version>
+			<version>1.1.0-travart1</version>
 			<exclusions>
 				<exclusion>
 					<groupId>*</groupId>
@@ -113,6 +112,8 @@
 				<directory>lib/at/sqi/ppr</directory>
 				<includes>
 					<include>LICENSE</include>
+					<!-- The licence requires that we name our changes -->
+					<include>changes/ppr-dsl-fixes.md</include>
 				</includes>
 				<targetPath>META-INF/licenses/ppr-dsl</targetPath>
 			</resource>

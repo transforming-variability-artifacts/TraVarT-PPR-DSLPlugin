@@ -30,6 +30,7 @@
   </parent>
 
   <artifactId>ppr-model</artifactId>
+  <version>1.1.0-travart1</version>
 
   <build>
     <plugins>

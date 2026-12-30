@@ -108,7 +108,7 @@ class PprDslToFeatureModelTransformerTest {
 				Resource "R2": { name: "R2", implements: [ "Gripper", "Welder" ] }
 				""");
 		assertEquals("resource", feature("R2").getParentFeature().getFeatureName());
-		assertTrue(constraints().containsAll(List.of("Gripper => R2 | R1", "Welder => R2", "R2 => Gripper", "R2 => Welder")),
+		assertTrue(constraints().containsAll(List.of("Gripper => R1 | R2", "Welder => R2", "R2 => Gripper", "R2 => Welder")),
 				() -> constraints().toString());
 	}
 

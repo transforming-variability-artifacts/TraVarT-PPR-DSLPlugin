@@ -1,0 +1,1036 @@
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/entityParsers/ProcessParser.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/entityParsers/ProcessParser.java
+index 8b8b59f..a6147e3 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/entityParsers/ProcessParser.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/entityParsers/ProcessParser.java
+@@ -105,6 +105,10 @@ public class ProcessParser {
+       }
+       for (DslAttributeValue implement : implementations) {
+         String implementationName = (String) implement.getAtom();
++        if (!processes.containsKey(implementationName)) {
++          throw new DslTypeException(errorMessagePrefix + "defines another process ("
++              + implementationName + ") as one of its implements-processes, but the process is unknown!");
++        }
+         process.getImplementedProcesses().add(processes.get(implementationName));
+       }
+     }
+@@ -206,6 +210,27 @@ public class ProcessParser {
+       }
+     }
+ 
++    if (entity.getData().hasKey(DslAttributeConstants.CHILDREN)) {
++      List<DslAttributeValue> children;
++      try {
++        children = (List<DslAttributeValue>) entity.getData()
++            .getValue(DslAttributeConstants.CHILDREN).getAtom();
++      } catch (ClassCastException e) {
++        throw new DslTypeException(
++            errorMessagePrefix + "The value for the attribute " + DslAttributeConstants.CHILDREN
++                + " must be a list of ids of other processes!");
++      }
++      for (DslAttributeValue child : children) {
++        String childId = (String) child.getAtom();
++        if (!assemblySequence.getProcesses().containsKey(childId)) {
++          Process otherProcess = new Process();
++          otherProcess.setId(childId);
++          assemblySequence.getProcesses().put(childId, otherProcess);
++        }
++        process.getChildren().add(assemblySequence.getProcesses().get(childId));
++      }
++    }
++
+     if (entity.getData().hasKey(DslAttributeConstants.EXCLUDES)) {
+       List<DslAttributeValue> excludes;
+       try {
+@@ -225,7 +250,7 @@ public class ProcessParser {
+           Process otherProcess = new Process();
+           otherProcess.setId(excludedId);
+           process.getExcludes().add(otherProcess);
+-          assemblySequence.getProcesses().put(process.getId(), process);
++          assemblySequence.getProcesses().put(otherProcess.getId(), otherProcess);
+         }
+       }
+     }
+@@ -248,7 +273,7 @@ public class ProcessParser {
+           Process otherProcess = new Process();
+           otherProcess.setId(excludedId);
+           process.getRequires().add(otherProcess);
+-          assemblySequence.getProcesses().put(process.getId(), process);
++          assemblySequence.getProcesses().put(otherProcess.getId(), otherProcess);
+         }
+       }
+     }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslDoubleAttribute.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslDoubleAttribute.java
+index 24391c7..6fa9358 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslDoubleAttribute.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslDoubleAttribute.java
+@@ -19,6 +19,8 @@
+ 
+ package at.sqi.ppr.dsl.reader.objectReaders;
+ 
++import java.math.BigDecimal;
++
+ public class DslDoubleAttribute implements DslAttributeValue {
+ 
+   private Double value;
+@@ -40,6 +42,7 @@ public class DslDoubleAttribute implements DslAttributeValue {
+ 
+   @Override
+   public String serialize(int level, boolean inLine) {
+-    return value.toString();
++    // The reader does not know exponents such as 1.0E10
++    return BigDecimal.valueOf(value).toPlainString();
+   }
+ }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslListAttribute.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslListAttribute.java
+index f6b1f36..d6ef58d 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslListAttribute.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslListAttribute.java
+@@ -36,6 +36,10 @@ public class DslListAttribute implements DslAttributeValue {
+     this.value.add(value);
+   }
+ 
++  public boolean isEmpty() {
++    return value.isEmpty();
++  }
++
+   @Override
+   public DslAttributeValue getValue(String key) {
+     return null;
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslObjectAttribute.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslObjectAttribute.java
+index 2e54120..d00c80c 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslObjectAttribute.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/DslObjectAttribute.java
+@@ -21,6 +21,7 @@ package at.sqi.ppr.dsl.reader.objectReaders;
+ 
+ import at.sqi.ppr.dsl.reader.constants.DslConstants;
+ import java.util.HashMap;
++import java.util.LinkedHashMap;
+ import java.util.Set;
+ 
+ public class DslObjectAttribute implements DslAttributeValue {
+@@ -28,7 +29,7 @@ public class DslObjectAttribute implements DslAttributeValue {
+   private HashMap<String, DslAttributeValue> value;
+ 
+   public DslObjectAttribute() {
+-    value = new HashMap<>();
++    value = new LinkedHashMap<>();
+   }
+ 
+   public void addValue(String key, DslAttributeValue value) {
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ListReaderI.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ListReaderI.java
+index 07e7a4c..86b35e5 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ListReaderI.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ListReaderI.java
+@@ -43,7 +43,10 @@ public class ListReaderI implements IEntityReader {
+     while (remainder.length() > 0) {
+       switch (state) {
+         case BeforeValue:
+-          if (remainder.startsWith(DslConstants.OBJECT_START)) {
++          if (remainder.startsWith(DslConstants.LIST_END) && list.isEmpty()) {
++            state = ListReaderState.Done;
++            return remainder.substring(DslConstants.LIST_END.length()).trim();
++          } else if (remainder.startsWith(DslConstants.OBJECT_START)) {
+             objectReader = new ObjectReaderI();
+             remainder = remainder.substring(DslConstants.OBJECT_START.length());
+             state = ListReaderState.InInnerObject;
+@@ -60,8 +63,8 @@ public class ListReaderI implements IEntityReader {
+             list.addValue(new DslStringAttribute(value));
+             state = ListReaderState.AfterValue;
+ 
+-          } else if (Character.isDigit(remainder.charAt(0))) {
+-            int currentIndex = 0;
++          } else if (Character.isDigit(remainder.charAt(0)) || remainder.startsWith("-")) {
++            int currentIndex = remainder.startsWith("-") ? 1 : 0;
+             while (currentIndex < remainder.length() && (
+                 Character.isDigit(remainder.charAt(currentIndex))
+                     || remainder.charAt(currentIndex) == '.')) {
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ObjectReaderI.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ObjectReaderI.java
+index d650664..23379e5 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ObjectReaderI.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/reader/objectReaders/ObjectReaderI.java
+@@ -78,8 +78,8 @@ public class ObjectReaderI implements IEntityReader {
+             remainder = remainder.substring(endOfString + 1);
+             dslObject.addValue(currentKey, new DslStringAttribute(value));
+             state = ObjectReaderState.AfterKeyValuePair;
+-          } else if (Character.isDigit(remainder.charAt(0))) {
+-            int currentIndex = 0;
++          } else if (Character.isDigit(remainder.charAt(0)) || remainder.startsWith("-")) {
++            int currentIndex = remainder.startsWith("-") ? 1 : 0;
+             while (currentIndex < remainder.length() && (
+                 Character.isDigit(remainder.charAt(currentIndex))
+                     || remainder.charAt(currentIndex) == '.')) {
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AssemblySequenceDslSerializer.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AssemblySequenceDslSerializer.java
+index 81bfe3b..ab86bf1 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AssemblySequenceDslSerializer.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AssemblySequenceDslSerializer.java
+@@ -29,6 +29,12 @@ import at.sqi.ppr.model.product.Product;
+ import at.sqi.ppr.model.resource.Resource;
+ import java.io.FileWriter;
+ import java.io.IOException;
++import java.util.Collection;
++import java.util.HashSet;
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Set;
++import java.util.function.Function;
+ 
+ public class AssemblySequenceDslSerializer {
+ 
+@@ -79,17 +85,27 @@ public class AssemblySequenceDslSerializer {
+       sb.append(attributeDslSerializer.serializeAttribute(attribute));
+       sb.append("\n");
+     }
+-    for (Product product : assemblySequence.getProducts().values()) {
+-      sb.append(productDslSerializer.serializeProduct(product));
+-      sb.append("\n");
++    for (Product product : implementedFirst(assemblySequence.getProducts().values(),
++        Product::getImplementedProducts)) {
++      // Without a name if it is only used, but not defined
++      if (product.getName() != null) {
++        sb.append(productDslSerializer.serializeProduct(product));
++        sb.append("\n");
++      }
+     }
+-    for (Resource resource : assemblySequence.getResources().values()) {
+-      sb.append(resourceDslSerializer.serializeResource(resource));
+-      sb.append("\n");
++    for (Resource resource : implementedFirst(assemblySequence.getResources().values(),
++        Resource::getImplementedResources)) {
++      if (resource.getName() != null) {
++        sb.append(resourceDslSerializer.serializeResource(resource));
++        sb.append("\n");
++      }
+     }
+-    for (Process process : assemblySequence.getProcesses().values()) {
+-      sb.append(processDslSerializer.serializeProcess(process, assemblySequence));
+-      sb.append("\n");
++    for (Process process : implementedFirst(assemblySequence.getProcesses().values(),
++        Process::getImplementedProcesses)) {
++      if (process.getName() != null) {
++        sb.append(processDslSerializer.serializeProcess(process, assemblySequence));
++        sb.append("\n");
++      }
+     }
+     for (Constraint constraint : assemblySequence.getGlobalConstraints()) {
+       sb.append(constraintDslSerializer.serializeConstraint(constraint));
+@@ -98,4 +114,20 @@ public class AssemblySequenceDslSerializer {
+ 
+     return sb.toString();
+   }
++
++  /** The reader only accepts an element if the ones that it implements are defined before. */
++  private <T> Set<T> implementedFirst(Collection<T> elements, Function<T, List<T>> toImplemented) {
++    Set<T> sorted = new LinkedHashSet<>();
++    elements.forEach(element -> addAfterImplemented(element, toImplemented, new HashSet<>(), sorted));
++    return sorted;
++  }
++
++  private <T> void addAfterImplemented(T element, Function<T, List<T>> toImplemented,
++      Set<T> visited, Set<T> sorted) {
++    if (visited.add(element) && !sorted.contains(element)) {
++      toImplemented.apply(element)
++          .forEach(other -> addAfterImplemented(other, toImplemented, visited, sorted));
++      sorted.add(element);
++    }
++  }
+ }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AttributeDslSerializer.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AttributeDslSerializer.java
+index 65abdb8..ec8632d 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AttributeDslSerializer.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/AttributeDslSerializer.java
+@@ -23,7 +23,6 @@ import at.sqi.ppr.dsl.reader.DslReader;
+ import at.sqi.ppr.dsl.reader.constants.DslConstants;
+ import at.sqi.ppr.dsl.reader.exceptions.DslParsingException;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslObjectAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslStringAttribute;
+ import at.sqi.ppr.model.AssemblySequence;
+ import at.sqi.ppr.model.NamedObject;
+ import java.nio.file.Path;
+@@ -45,27 +44,17 @@ public class AttributeDslSerializer {
+   }
+ 
+   public String serializeAttribute(NamedObject attribute) throws DslSerializerException {
+-    StringBuilder writer = new StringBuilder();
+-    writer.append("Attribute ")
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(attribute.getName())
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(DslConstants.KEY_VALUE_SEPARATOR)
+-        .append(" ");
+     DslObjectAttribute attributeObject = new DslObjectAttribute();
+-
+-    attributeObject.addValue("description", new DslStringAttribute(attribute.getDescription()));
+-    NamedObject defaultValue = new NamedObject();
+-    defaultValue.setName("defaultValue");
+-    defaultValue.setValue(attribute.getDefaultValue().getValue());
+-    defaultValue.setType(attribute.getType());
+-    attributeObject.addValue("defaultValue",
+-        SerializationHelper.namedObjectToDslAttribute(defaultValue));
+-    attributeObject.addValue("type", new DslStringAttribute(attribute.getType()));
+-    attributeObject.addValue("unit", new DslStringAttribute(attribute.getUnit()));
+-
+-    writer.append(attributeObject.serialize(1, true));
+-    return writer.toString();
++    SerializationHelper.addText(attributeObject, "description", attribute.getDescription());
++    if (attribute.getDefaultValueObject() != null) {
++      attributeObject.addValue("defaultValue", SerializationHelper.toDslAttribute(
++          attribute.getName(), attribute.getDefaultValueObject()));
++    }
++    SerializationHelper.addText(attributeObject, "type", attribute.getType());
++    SerializationHelper.addText(attributeObject, "unit", attribute.getUnit());
++    SerializationHelper.addText(attributeObject, "entityType", attribute.getEntityType());
++    return SerializationHelper.serializeEntity(DslConstants.ATTRIBUTE_ENTITY, attribute.getName(),
++        attributeObject);
+   }
+ 
+ }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ConstraintDslSerializer.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ConstraintDslSerializer.java
+index 18d9002..9ded16c 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ConstraintDslSerializer.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ConstraintDslSerializer.java
+@@ -21,27 +21,17 @@ package at.sqi.ppr.dsl.serializer;
+ 
+ import at.sqi.ppr.dsl.reader.constants.DslConstants;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslObjectAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslStringAttribute;
+ import at.sqi.ppr.model.constraint.Constraint;
+ 
+ 
+ public class ConstraintDslSerializer {
+ 
+-  public String serializeConstraint(Constraint constraint) {
+-    StringBuilder writer = new StringBuilder();
+-
+-    writer.append("Constraint ")
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(constraint.getId())
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(DslConstants.KEY_VALUE_SEPARATOR)
+-        .append(" ");
++  public String serializeConstraint(Constraint constraint) throws DslSerializerException {
+     DslObjectAttribute constraintObject = new DslObjectAttribute();
+-
+-    constraintObject.addValue("definition", new DslStringAttribute(constraint.getDefinition()));
+-    writer.append(constraintObject.serialize(1, true));
+-
+-    return writer.toString();
++    SerializationHelper.addText(constraintObject, "definition", constraint.getDefinition());
++    SerializationHelper.addText(constraintObject, "message", constraint.getMessage());
++    return SerializationHelper.serializeEntity(DslConstants.CONSTRAINT_ENTITY, constraint.getId(),
++        constraintObject);
+   }
+ 
+ }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProcessDslSerializer.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProcessDslSerializer.java
+index 5232c9d..659f20e 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProcessDslSerializer.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProcessDslSerializer.java
+@@ -20,16 +20,13 @@
+ package at.sqi.ppr.dsl.serializer;
+ 
+ import at.sqi.ppr.dsl.reader.DslReader;
++import at.sqi.ppr.dsl.reader.constants.DslAttributeConstants;
+ import at.sqi.ppr.dsl.reader.constants.DslConstants;
+ import at.sqi.ppr.dsl.reader.exceptions.DslParsingException;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslAttributeValue;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslBooleanAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslDoubleAttribute;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslListAttribute;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslObjectAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslStringAttribute;
+ import at.sqi.ppr.model.AssemblySequence;
+-import at.sqi.ppr.model.NamedObject;
+ import at.sqi.ppr.model.process.Process;
+ import at.sqi.ppr.model.relations.InputProductProcessRelation;
+ import at.sqi.ppr.model.relations.OutputProductProcessRelation;
+@@ -56,95 +53,82 @@ public class ProcessDslSerializer {
+ 
+   public String serializeProcess(Process process, AssemblySequence assemblySequence)
+       throws DslSerializerException {
+-    StringBuilder writer = new StringBuilder();
+-    writer.append(DslConstants.PROCESS_ENTITY)
+-        .append(" ")
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(process.getId())
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(DslConstants.KEY_VALUE_SEPARATOR)
+-        .append(" ");
+-
+-    DslObjectAttribute productObject = new DslObjectAttribute();
+-    productObject.addValue("name", new DslStringAttribute(process.getName()));
+-    productObject.addValue("isAbstract", new DslBooleanAttribute(process.isAbstract()));
+-    for (NamedObject attribute : process.getAttributes().values()) {
+-      if (attribute.getDefaultValue().getValue().toString()
+-          .equals(attribute.getValue().getValue().toString())) {
+-        continue;
+-      }
+-      DslAttributeValue value = SerializationHelper.namedObjectToDslAttribute(attribute);
+-      productObject.addValue(attribute.getName(), value);
+-    }
++    DslObjectAttribute processObject = new DslObjectAttribute();
++    SerializationHelper.addText(processObject, DslAttributeConstants.NAME_ATTRIBUTE, process.getName());
++    processObject.addValue(DslAttributeConstants.ISABSTRACT_ATTRIBUTE,
++        new DslBooleanAttribute(process.isAbstract()));
++    SerializationHelper.addAttributes(processObject, process.getAttributes().values());
++    addInputs(processObject, assemblySequence.getInputRelationsOfProcess(process));
++    addOutputs(processObject, assemblySequence.getOutputProductProcessRelationOfProcess(process));
++    addResources(processObject, assemblySequence.getResourceRelationsOfProcess(process));
++    SerializationHelper.addIds(processObject, DslAttributeConstants.CHILDREN, process.getChildren(),
++        Process::getId);
++    SerializationHelper.addIds(processObject, DslAttributeConstants.IMPLEMENTS,
++        process.getImplementedProcesses(), Process::getId);
++    SerializationHelper.addIds(processObject, DslAttributeConstants.REQUIRES, process.getRequires(),
++        Process::getId);
++    SerializationHelper.addIds(processObject, DslAttributeConstants.EXCLUDES, process.getExcludes(),
++        Process::getId);
++    SerializationHelper.addConstraints(processObject, process.getConstraints());
++    return SerializationHelper.serializeEntity(DslConstants.PROCESS_ENTITY, process.getId(),
++        processObject);
++  }
+ 
++  private void addInputs(DslObjectAttribute processObject, List<InputProductProcessRelation> inputs)
++      throws DslSerializerException {
+     DslListAttribute inputList = new DslListAttribute();
+-    for (InputProductProcessRelation input : assemblySequence.getInputRelationsOfProcess(process)) {
++    for (InputProductProcessRelation input : inputs) {
+       DslObjectAttribute inputObject = new DslObjectAttribute();
+-      inputObject.addValue("productId", new DslStringAttribute(input.getProductA().getId()));
+-      if (input.getMinCost() != null) {
+-        inputObject.addValue("minCost", new DslDoubleAttribute(input.getMinCost()));
+-      }
+-      if (input.getMaxCost() != null) {
+-        inputObject.addValue("maxCost", new DslDoubleAttribute(input.getMaxCost()));
+-      }
++      SerializationHelper.addText(inputObject, DslAttributeConstants.PRODUCT_ID,
++          input.getProduct().getId());
++      SerializationHelper.addNumber(inputObject, DslAttributeConstants.MIN_COST,
++          input.getMinCost());
++      SerializationHelper.addNumber(inputObject, DslAttributeConstants.MAX_COST,
++          input.getMaxCost());
+       if (input.getComesFrom() != null) {
+-        inputObject.addValue("comesFrom", new DslStringAttribute(input.getComesFrom().getId()));
++        SerializationHelper.addText(inputObject, DslAttributeConstants.COMES_FROM,
++            input.getComesFrom().getId());
+       }
+       inputList.addValue(inputObject);
+     }
+-    productObject.addValue("inputs", inputList);
++    addList(processObject, DslAttributeConstants.INPUTS, inputList);
++  }
+ 
++  private void addOutputs(DslObjectAttribute processObject,
++      List<OutputProductProcessRelation> outputs) throws DslSerializerException {
+     DslListAttribute outputList = new DslListAttribute();
+-    for (OutputProductProcessRelation output : assemblySequence.getOutputProductProcessRelationOfProcess(
+-        process)) {
+-      DslObjectAttribute outputObject = new DslObjectAttribute();
++    for (OutputProductProcessRelation output : outputs) {
+       DslObjectAttribute outputDataObject = new DslObjectAttribute();
+-
+-      outputDataObject.addValue("productId", new DslStringAttribute(output.getProduct().getId()));
+-      outputDataObject.addValue("costWeight", new DslDoubleAttribute(output.getWeight()));
+-
++      SerializationHelper.addText(outputDataObject, DslAttributeConstants.PRODUCT_ID,
++          output.getProduct().getId());
++      SerializationHelper.addNumber(outputDataObject, DslAttributeConstants.COST_WEIGHT,
++          output.getWeight());
++      DslObjectAttribute outputObject = new DslObjectAttribute();
+       outputObject.addValue(output.getId(), outputDataObject);
+       outputList.addValue(outputObject);
+     }
+-    productObject.addValue("outputs", outputList);
++    addList(processObject, DslAttributeConstants.OUTPUTS, outputList);
++  }
+ 
++  private void addResources(DslObjectAttribute processObject,
++      List<ResourceProcessRelation> resources) throws DslSerializerException {
+     DslListAttribute resourceList = new DslListAttribute();
+-    for (ResourceProcessRelation resource : assemblySequence.getResourceRelationsOfProcess(
+-        process)) {
++    for (ResourceProcessRelation resource : resources) {
+       DslObjectAttribute resourceObject = new DslObjectAttribute();
+-      resourceObject.addValue("resourceId", new DslStringAttribute(resource.getResource().getId()));
+-
+-      resourceObject.addValue("minCost", new DslDoubleAttribute(resource.getMinCost()));
+-
+-      resourceObject.addValue("maxCost", new DslDoubleAttribute(resource.getMaxCost()));
+-
++      SerializationHelper.addText(resourceObject, DslAttributeConstants.RESOURCE_ID,
++          resource.getResource().getId());
++      SerializationHelper.addNumber(resourceObject, DslAttributeConstants.MIN_COST,
++          resource.getMinCost());
++      SerializationHelper.addNumber(resourceObject, DslAttributeConstants.MAX_COST,
++          resource.getMaxCost());
+       resourceList.addValue(resourceObject);
+     }
+-    productObject.addValue("resources", resourceList);
+-
+-    if (process.getChildren().size() > 0) {
+-      productObject.addValue("children", getListAttributeOfList(process.getChildren()));
+-    }
+-    if (process.getImplementedProcesses().size() > 0) {
+-      productObject.addValue("implements",
+-          getListAttributeOfList(process.getImplementedProcesses()));
+-    }
+-    if (process.getRequires().size() > 0) {
+-      productObject.addValue("requires", getListAttributeOfList(process.getRequires()));
+-    }
+-    if (process.getExcludes().size() > 0) {
+-      productObject.addValue("requires", getListAttributeOfList(process.getExcludes()));
+-    }
+-
+-    writer.append(productObject.serialize(1, false));
+-    return writer.toString();
++    addList(processObject, DslAttributeConstants.RESOURCES, resourceList);
+   }
+ 
+-  DslListAttribute getListAttributeOfList(List<Process> processes) {
+-    DslListAttribute list = new DslListAttribute();
+-    for (Process process : processes) {
+-      list.addValue(new DslStringAttribute(process.getId()));
++  private void addList(DslObjectAttribute object, String key, DslListAttribute list) {
++    if (!list.isEmpty()) {
++      object.addValue(key, list);
+     }
+-    return list;
+   }
+ }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProductDslSerializer.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProductDslSerializer.java
+index 2028be1..f6ec4ba 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProductDslSerializer.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ProductDslSerializer.java
+@@ -20,19 +20,15 @@
+ package at.sqi.ppr.dsl.serializer;
+ 
+ import at.sqi.ppr.dsl.reader.DslReader;
++import at.sqi.ppr.dsl.reader.constants.DslAttributeConstants;
+ import at.sqi.ppr.dsl.reader.constants.DslConstants;
+ import at.sqi.ppr.dsl.reader.exceptions.DslParsingException;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslAttributeValue;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslBooleanAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslListAttribute;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslObjectAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslStringAttribute;
+ import at.sqi.ppr.model.AssemblySequence;
+-import at.sqi.ppr.model.NamedObject;
+ import at.sqi.ppr.model.product.Product;
+ import java.nio.file.Path;
+ import java.nio.file.Paths;
+-import java.util.List;
+ 
+ public class ProductDslSerializer {
+ 
+@@ -51,51 +47,22 @@ public class ProductDslSerializer {
+   }
+ 
+   public String serializeProduct(Product product) throws DslSerializerException {
+-    StringBuilder writer = new StringBuilder();
+-    writer.append(DslConstants.PRODUCT_ENTITY)
+-        .append(" ")
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(product.getId())
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(DslConstants.KEY_VALUE_SEPARATOR)
+-        .append(" ");
+-
+     DslObjectAttribute productObject = new DslObjectAttribute();
+-    productObject.addValue("name", new DslStringAttribute(product.getName()));
+-    productObject.addValue("isAbstract", new DslBooleanAttribute(product.isAbstract()));
+-    for (NamedObject attribute : product.getAttributes().values()) {
+-      if (attribute.getDefaultValue().getValue().toString()
+-          .equals(attribute.getValue().getValue().toString())) {
+-        continue;
+-      }
+-      DslAttributeValue value = SerializationHelper.namedObjectToDslAttribute(attribute);
+-      productObject.addValue(attribute.getName(), value);
+-    }
+-
+-    if (product.getChildren().size() > 0) {
+-      productObject.addValue("children", getListAttributeOfList(product.getChildren()));
+-    }
+-    if (product.getImplementedProducts().size() > 0) {
+-      productObject.addValue("implements",
+-          getListAttributeOfList(product.getImplementedProducts()));
+-    }
+-    if (product.getRequires().size() > 0) {
+-      productObject.addValue("requires", getListAttributeOfList(product.getRequires()));
+-    }
+-    if (product.getExcludes().size() > 0) {
+-      productObject.addValue("excludes", getListAttributeOfList(product.getExcludes()));
+-    }
+-
+-    writer.append(productObject.serialize(1, true));
+-    return writer.toString();
+-  }
+-
+-  DslListAttribute getListAttributeOfList(List<Product> products) {
+-    DslListAttribute list = new DslListAttribute();
+-    for (Product product : products) {
+-      list.addValue(new DslStringAttribute(product.getId()));
+-    }
+-    return list;
++    SerializationHelper.addText(productObject, DslAttributeConstants.NAME_ATTRIBUTE, product.getName());
++    productObject.addValue(DslAttributeConstants.ISABSTRACT_ATTRIBUTE,
++        new DslBooleanAttribute(product.isAbstract()));
++    SerializationHelper.addAttributes(productObject, product.getAttributes().values());
++    SerializationHelper.addIds(productObject, DslAttributeConstants.CHILDREN, product.getChildren(),
++        Product::getId);
++    SerializationHelper.addIds(productObject, DslAttributeConstants.IMPLEMENTS,
++        product.getImplementedProducts(), Product::getId);
++    SerializationHelper.addIds(productObject, DslAttributeConstants.REQUIRES, product.getRequires(),
++        Product::getId);
++    SerializationHelper.addIds(productObject, DslAttributeConstants.EXCLUDES, product.getExcludes(),
++        Product::getId);
++    SerializationHelper.addConstraints(productObject, product.getConstraints());
++    return SerializationHelper.serializeEntity(DslConstants.PRODUCT_ENTITY, product.getId(),
++        productObject);
+   }
+ 
+ }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ResourceDslSerializer.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ResourceDslSerializer.java
+index 79bc852..b7384d1 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ResourceDslSerializer.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/ResourceDslSerializer.java
+@@ -20,19 +20,15 @@
+ package at.sqi.ppr.dsl.serializer;
+ 
+ import at.sqi.ppr.dsl.reader.DslReader;
++import at.sqi.ppr.dsl.reader.constants.DslAttributeConstants;
+ import at.sqi.ppr.dsl.reader.constants.DslConstants;
+ import at.sqi.ppr.dsl.reader.exceptions.DslParsingException;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslAttributeValue;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslBooleanAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslListAttribute;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslObjectAttribute;
+-import at.sqi.ppr.dsl.reader.objectReaders.DslStringAttribute;
+ import at.sqi.ppr.model.AssemblySequence;
+-import at.sqi.ppr.model.NamedObject;
+ import at.sqi.ppr.model.resource.Resource;
+ import java.nio.file.Path;
+ import java.nio.file.Paths;
+-import java.util.List;
+ 
+ public class ResourceDslSerializer {
+ 
+@@ -50,51 +46,22 @@ public class ResourceDslSerializer {
+   }
+ 
+   public String serializeResource(Resource resource) throws DslSerializerException {
+-    StringBuilder writer = new StringBuilder();
+-
+-    writer.append(DslConstants.RESOURCE_ENTITY)
+-        .append(" ")
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(resource.getId())
+-        .append(DslConstants.STRING_LITERAL)
+-        .append(DslConstants.KEY_VALUE_SEPARATOR)
+-        .append(" ");
+-
+-    DslObjectAttribute productObject = new DslObjectAttribute();
+-    productObject.addValue("name", new DslStringAttribute(resource.getName()));
+-    productObject.addValue("isAbstract", new DslBooleanAttribute(resource.isAbstract()));
+-    for (NamedObject attribute : resource.getAttributes().values()) {
+-      if (attribute.getDefaultValue().getValue().toString()
+-          .equals(attribute.getValue().getValue().toString())) {
+-        continue;
+-      }
+-      DslAttributeValue value = SerializationHelper.namedObjectToDslAttribute(attribute);
+-      productObject.addValue(attribute.getName(), value);
+-    }
+-
+-    if (resource.getChildren().size() > 0) {
+-      productObject.addValue("children", getListAttributeOfList(resource.getChildren()));
+-    }
+-    if (resource.getImplementedResources().size() > 0) {
+-      productObject.addValue("implements",
+-          getListAttributeOfList(resource.getImplementedResources()));
+-    }
+-    if (!resource.getRequires().isEmpty()) {
+-      productObject.addValue("requires", getListAttributeOfList(resource.getRequires()));
+-    }
+-    if (resource.getExcludes().size() > 0) {
+-      productObject.addValue("excludes", getListAttributeOfList(resource.getExcludes()));
+-    }
+-
+-    writer.append(productObject.serialize(1, true));
+-    return writer.toString();
++    DslObjectAttribute resourceObject = new DslObjectAttribute();
++    SerializationHelper.addText(resourceObject, DslAttributeConstants.NAME_ATTRIBUTE, resource.getName());
++    resourceObject.addValue(DslAttributeConstants.ISABSTRACT_ATTRIBUTE,
++        new DslBooleanAttribute(resource.isAbstract()));
++    SerializationHelper.addAttributes(resourceObject, resource.getAttributes().values());
++    SerializationHelper.addIds(resourceObject, DslAttributeConstants.CHILDREN, resource.getChildren(),
++        Resource::getId);
++    SerializationHelper.addIds(resourceObject, DslAttributeConstants.IMPLEMENTS,
++        resource.getImplementedResources(), Resource::getId);
++    SerializationHelper.addIds(resourceObject, DslAttributeConstants.REQUIRES, resource.getRequires(),
++        Resource::getId);
++    SerializationHelper.addIds(resourceObject, DslAttributeConstants.EXCLUDES, resource.getExcludes(),
++        Resource::getId);
++    SerializationHelper.addConstraints(resourceObject, resource.getConstraints());
++    return SerializationHelper.serializeEntity(DslConstants.RESOURCE_ENTITY, resource.getId(),
++        resourceObject);
+   }
+ 
+-  DslListAttribute getListAttributeOfList(List<Resource> resources) {
+-    DslListAttribute list = new DslListAttribute();
+-    for (Resource resource : resources) {
+-      list.addValue(new DslStringAttribute(resource.getId()));
+-    }
+-    return list;
+-  }
+ }
+diff --git a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/SerializationHelper.java b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/SerializationHelper.java
+index 6553ce7..45af647 100644
+--- a/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/SerializationHelper.java
++++ b/ppr-dsl/src/main/java/at/sqi/ppr/dsl/serializer/SerializationHelper.java
+@@ -19,26 +19,105 @@
+ 
+ package at.sqi.ppr.dsl.serializer;
+ 
++import at.sqi.ppr.dsl.reader.constants.DslAttributeConstants;
++import at.sqi.ppr.dsl.reader.constants.DslConstants;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslAttributeValue;
++import at.sqi.ppr.dsl.reader.objectReaders.DslBooleanAttribute;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslDoubleAttribute;
++import at.sqi.ppr.dsl.reader.objectReaders.DslListAttribute;
++import at.sqi.ppr.dsl.reader.objectReaders.DslObjectAttribute;
+ import at.sqi.ppr.dsl.reader.objectReaders.DslStringAttribute;
+ import at.sqi.ppr.model.NamedObject;
++import at.sqi.ppr.model.constraint.Constraint;
++import java.util.Collection;
++import java.util.List;
++import java.util.function.Function;
+ 
+ public class SerializationHelper {
+ 
++  /**
++   * Creates the value of an attribute. The class of the value decides how it is written, because the
++   * DSL allows any text as the type of an attribute, e.g., Double.
++   */
+   public static DslAttributeValue namedObjectToDslAttribute(NamedObject obj)
+       throws DslSerializerException {
+-    DslAttributeValue value = null;
+-    if (obj.getType().equals("String")) {
+-      value = new DslStringAttribute(obj.getValue().getValue().toString());
+-    } else if (obj.getType().equals("Number")) {
+-      value = new DslDoubleAttribute((double) obj.getValue().getValue());
+-    } else {
+-      throw new DslSerializerException("The type of the attribute with the name " + obj.getName()
+-          + " is neither String or Number and therefore cannot be serialized.");
++    return toDslAttribute(obj.getName(), obj.getValueObject());
++  }
++
++  static DslAttributeValue toDslAttribute(String name, Object value)
++      throws DslSerializerException {
++    if (value instanceof String) {
++      return toText((String) value);
++    } else if (value instanceof Number) {
++      return new DslDoubleAttribute(((Number) value).doubleValue());
++    } else if (value instanceof Boolean) {
++      return new DslBooleanAttribute((Boolean) value);
++    }
++    throw new DslSerializerException("The value of the attribute with the name " + name
++        + " is neither a text, a number nor a boolean and therefore cannot be serialized.");
++  }
++
++  /** The DSL has no way to write quotes and line breaks in a text. */
++  static DslStringAttribute toText(String text) throws DslSerializerException {
++    if (text.contains(DslConstants.STRING_LITERAL) || text.contains("\n")) {
++      throw new DslSerializerException(
++          "The text " + text + " contains quotes or line breaks and therefore cannot be serialized.");
++    }
++    return new DslStringAttribute(text);
++  }
++
++  static void addText(DslObjectAttribute object, String key, String text)
++      throws DslSerializerException {
++    if (text != null) {
++      object.addValue(key, toText(text));
++    }
++  }
++
++  static void addNumber(DslObjectAttribute object, String key, Double number) {
++    if (number != null) {
++      object.addValue(key, new DslDoubleAttribute(number));
+     }
+-    return value;
+   }
+ 
++  /** Adds the attributes that do not have their default value. */
++  static void addAttributes(DslObjectAttribute object, Collection<NamedObject> attributes)
++      throws DslSerializerException {
++    for (NamedObject attribute : attributes) {
++      Object value = attribute.getValueObject();
++      if (value != null && !value.equals(attribute.getDefaultValueObject())) {
++        object.addValue(attribute.getName(), namedObjectToDslAttribute(attribute));
++      }
++    }
++  }
++
++  static <T> void addIds(DslObjectAttribute object, String key, List<T> elements,
++      Function<T, String> toId) throws DslSerializerException {
++    if (!elements.isEmpty()) {
++      DslListAttribute ids = new DslListAttribute();
++      for (T element : elements) {
++        ids.addValue(toText(toId.apply(element)));
++      }
++      object.addValue(key, ids);
++    }
++  }
++
++  static void addConstraints(DslObjectAttribute object, List<Constraint> constraints)
++      throws DslSerializerException {
++    if (constraints != null && !constraints.isEmpty()) {
++      DslListAttribute list = new DslListAttribute();
++      for (Constraint constraint : constraints) {
++        DslObjectAttribute constraintObject = new DslObjectAttribute();
++        constraintObject.addValue(constraint.getId(), toText(constraint.getDefinition()));
++        list.addValue(constraintObject);
++      }
++      object.addValue(DslAttributeConstants.CONSTRAINTS, list);
++    }
++  }
++
++  static String serializeEntity(String type, String id, DslObjectAttribute object)
++      throws DslSerializerException {
++    return type + DslConstants.TYPE_SEPARATOR + toText(id).serialize(1, false)
++        + DslConstants.KEY_VALUE_SEPARATOR + " " + object.serialize(1, false);
++  }
+ 
+ }
+diff --git a/ppr-dsl/src/test/java/at/sqi/ppr/dsl/serializer/AssemblySequenceDslSerializerTest.java b/ppr-dsl/src/test/java/at/sqi/ppr/dsl/serializer/AssemblySequenceDslSerializerTest.java
+new file mode 100644
+index 0000000..4e1c6aa
+--- /dev/null
++++ b/ppr-dsl/src/test/java/at/sqi/ppr/dsl/serializer/AssemblySequenceDslSerializerTest.java
+@@ -0,0 +1,93 @@
++/*
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements.  See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership.  The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License.  You may obtain a copy of the License at
++ *
++ *   http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied.  See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++
++package at.sqi.ppr.dsl.serializer;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++
++import at.sqi.ppr.dsl.reader.DslReader;
++import at.sqi.ppr.model.AssemblySequence;
++import at.sqi.ppr.model.process.Process;
++import at.sqi.ppr.model.product.Product;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.nio.file.Paths;
++import java.util.List;
++import java.util.function.Function;
++import java.util.stream.Collectors;
++import org.junit.jupiter.api.Test;
++
++/** Writes a model that uses all parts of the DSL, and reads it again. */
++class AssemblySequenceDslSerializerTest {
++
++  private static final String MODEL = "src/test/resources/round-trip.dsl";
++
++  private String serialize(AssemblySequence sequence) throws DslSerializerException {
++    return new AssemblySequenceDslSerializer(new AttributeDslSerializer(),
++        new ProductDslSerializer(), new ResourceDslSerializer(), new ProcessDslSerializer(),
++        new ConstraintDslSerializer()).serializeAssemblySequence(sequence);
++  }
++
++  private AssemblySequence readAgain(String text) throws Exception {
++    Path file = Files.createTempFile("round-trip", ".dsl");
++    try {
++      Files.write(file, text.getBytes("UTF-8"));
++      return new DslReader().readDsl(file.toString());
++    } finally {
++      Files.delete(file);
++    }
++  }
++
++  private <T> List<String> ids(List<T> elements, Function<T, String> toId) {
++    return elements.stream().map(toId).collect(Collectors.toList());
++  }
++
++  @Test
++  void writtenModelIsTheSame() throws Exception {
++    AssemblySequence model = readAgain(serialize(new DslReader().readDsl(MODEL)));
++    Process process = model.getProcesses().get("P1");
++    assertEquals(List.of("P3"), ids(process.getRequires(), Process::getId));
++    assertEquals(List.of("P2"), ids(process.getExcludes(), Process::getId));
++    assertEquals(List.of("P3"), ids(process.getChildren(), Process::getId));
++    assertEquals(-5.5, process.getAttributes().get("temp").getValueObject());
++    assertEquals("O9", model.getInputRelationsOfProcess(process).get(0).getComesFrom().getId());
++    Product base = model.getProducts().get("Base");
++    assertEquals(1.0E8, base.getAttributes().get("exact").getValueObject());
++    assertEquals("Process", model.getDefinedAttributes().get("temp").getEntityType());
++    assertEquals("exact > 1",
++        model.getProducts().get("Late").getConstraints().get(0).getDefinition());
++    assertEquals("Text", model.getGlobalConstraints().get(0).getMessage());
++  }
++
++  @Test
++  void writingTwiceGivesTheSameText() throws Exception {
++    String first = serialize(new DslReader().readDsl(MODEL));
++    // The second file is already sorted
++    String second = serialize(readAgain(first));
++    assertEquals(second, serialize(readAgain(second)));
++  }
++
++  @Test
++  void quotesAreReported() {
++    AssemblySequence sequence = new AssemblySequence();
++    sequence.getProducts().put("A", new Product("A", "A \"quoted\" name"));
++    assertThrows(DslSerializerException.class, () -> serialize(sequence));
++  }
++}
+diff --git a/ppr-dsl/src/test/resources/round-trip.dsl b/ppr-dsl/src/test/resources/round-trip.dsl
+new file mode 100644
+index 0000000..9c1a9fe
+--- /dev/null
++++ b/ppr-dsl/src/test/resources/round-trip.dsl
+@@ -0,0 +1,12 @@
++Attribute "temp": { description: "Temperature", defaultValue: 20, type: "Number", unit: "C", entityType: "Process" }
++Attribute "exact": { description: "Exact", defaultValue: 1.5, type: "Double" }
++Product "Late": { name: "Late", requires: [ "Undefined", "Base" ], constraints: [ { K1: "exact > 1" } ] }
++Product "Base": { name: "Base", isAbstract: true, exact: 100000000 }
++Product "Impl": { name: "Impl", implements: [ "Base" ], children: [ "Late" ] }
++Resource "R2": { name: "R2", implements: [ "R1" ], requires: [ "R3" ] }
++Resource "R1": { name: "R1", isAbstract: true }
++Resource "R3": { name: "R3", excludes: [ "R1" ] }
++Process "P1": { name: "P1", temp: -5.5, requires: [ "P3" ], excludes: [ "P2" ], inputs: [ { productId: "Late", minCost: 1, comesFrom: "O9" } ], outputs: [ { O1: { productId: "Impl" } } ], resources: [ { resourceId: "R1" } ], children: [ "P3" ] }
++Process "P2": { name: "P2", isAbstract: true, inputs: [] }
++Process "P3": { name: "P3", implements: [ "P2" ] }
++Constraint "C1": { definition: "Late, Base -> Late implies Base", message: "Text" }
+diff --git a/ppr-model/src/main/java/at/sqi/ppr/model/AssemblySequence.java b/ppr-model/src/main/java/at/sqi/ppr/model/AssemblySequence.java
+index 05c9f76..42e595c 100644
+--- a/ppr-model/src/main/java/at/sqi/ppr/model/AssemblySequence.java
++++ b/ppr-model/src/main/java/at/sqi/ppr/model/AssemblySequence.java
+@@ -42,6 +42,7 @@ import java.io.FileOutputStream;
+ import java.io.IOException;
+ import java.util.ArrayList;
+ import java.util.HashMap;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ 
+ public class AssemblySequence implements IProcess {
+@@ -70,15 +71,15 @@ public class AssemblySequence implements IProcess {
+     outputProductProcessRelations = new ArrayList<>();
+     resourceProcessRelations = new ArrayList<>();
+     globalConstraints = new ArrayList<>();
+-    definedAttributes = new HashMap<>();
++    definedAttributes = new LinkedHashMap<>();
+ 
+-    products = new HashMap<>();
+-    processes = new HashMap<>();
+-    resources = new HashMap<>();
++    products = new LinkedHashMap<>();
++    processes = new LinkedHashMap<>();
++    resources = new LinkedHashMap<>();
+ 
+-    processAttributes = new HashMap<>();
+-    productAttributes = new HashMap<>();
+-    resourceAttributes = new HashMap<>();
++    processAttributes = new LinkedHashMap<>();
++    productAttributes = new LinkedHashMap<>();
++    resourceAttributes = new LinkedHashMap<>();
+   }
+ 
+ 
+@@ -193,7 +194,8 @@ public class AssemblySequence implements IProcess {
+       Process process) {
+     List<OutputProductProcessRelation> ret = new ArrayList<>();
+     for (OutputProductProcessRelation output : outputProductProcessRelations) {
+-      if (output.getProcess().getId().equals(process.getId())) {
++      // Without a process if it is only used, but not defined
++      if (output.getProcess() != null && output.getProcess().getId().equals(process.getId())) {
+         ret.add(output);
+       }
+     }
+diff --git a/ppr-model/src/main/java/at/sqi/ppr/model/process/Process.java b/ppr-model/src/main/java/at/sqi/ppr/model/process/Process.java
+index 8dcb4ce..04a731e 100644
+--- a/ppr-model/src/main/java/at/sqi/ppr/model/process/Process.java
++++ b/ppr-model/src/main/java/at/sqi/ppr/model/process/Process.java
+@@ -33,6 +33,7 @@ import at.sqi.ppr.model.vdi.processoperator.IProcessOperator;
+ import at.sqi.ppr.model.vdi.system.ISystem;
+ import java.util.ArrayList;
+ import java.util.HashMap;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ 
+ public class Process implements IProcessOperator {
+@@ -67,14 +68,14 @@ public class Process implements IProcessOperator {
+   public Process() {
+     implementedProcesses = new ArrayList<>();
+     constraints = new ArrayList<>();
+-    attributes = new HashMap<>();
++    attributes = new LinkedHashMap<>();
+     children = new ArrayList<>();
+     requires = new ArrayList<>();
+     excludes = new ArrayList<>();
+ 
+-    inputProductProcessRelations = new HashMap<>();
+-    outputProductProcessRelations = new HashMap<>();
+-    resourceProcessRelations = new HashMap<>();
++    inputProductProcessRelations = new LinkedHashMap<>();
++    outputProductProcessRelations = new LinkedHashMap<>();
++    resourceProcessRelations = new LinkedHashMap<>();
+   }
+ 
+   public Process(String id, String name) {
+diff --git a/ppr-model/src/main/java/at/sqi/ppr/model/product/Product.java b/ppr-model/src/main/java/at/sqi/ppr/model/product/Product.java
+index 32cd10b..a9d1c8d 100644
+--- a/ppr-model/src/main/java/at/sqi/ppr/model/product/Product.java
++++ b/ppr-model/src/main/java/at/sqi/ppr/model/product/Product.java
+@@ -29,6 +29,7 @@ import at.sqi.ppr.model.vdi.identification.IdentifyingAttributes;
+ import at.sqi.ppr.model.vdi.product.IProduct;
+ import java.util.ArrayList;
+ import java.util.HashMap;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ 
+ public class Product extends Vdi3682Object implements IProduct {
+@@ -50,7 +51,7 @@ public class Product extends Vdi3682Object implements IProduct {
+     implementedProducts = new ArrayList<>();
+     constraints = new ArrayList<>();
+     children = new ArrayList<>();
+-    attributes = new HashMap<>();
++    attributes = new LinkedHashMap<>();
+     requires = new ArrayList<>();
+     excludes = new ArrayList<>();
+   }
+diff --git a/ppr-model/src/main/java/at/sqi/ppr/model/resource/Resource.java b/ppr-model/src/main/java/at/sqi/ppr/model/resource/Resource.java
+index 6f57558..6312f6f 100644
+--- a/ppr-model/src/main/java/at/sqi/ppr/model/resource/Resource.java
++++ b/ppr-model/src/main/java/at/sqi/ppr/model/resource/Resource.java
+@@ -28,6 +28,7 @@ import at.sqi.ppr.model.vdi.identification.IdentifyingAttributes;
+ import at.sqi.ppr.model.vdi.resource.IResource;
+ import java.util.ArrayList;
+ import java.util.HashMap;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ 
+ public class Resource implements IResource {
+@@ -48,7 +49,7 @@ public class Resource implements IResource {
+     requires = new ArrayList<>();
+     excludes = new ArrayList<>();
+     children = new ArrayList<>();
+-    attributes = new HashMap<>();
++    attributes = new LinkedHashMap<>();
+   }
+ 
+   public Resource(String id, String name) {

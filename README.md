@@ -11,7 +11,7 @@ The plugin is being updated to the current version of [TraVarT](https://github.c
 |Reading PPR-DSL files|works, tested with six [case studies](src/test/resources/cpps-var-case-studies)|
 |PPR-DSL to UVL|`ONE_WAY`: works, see [the rules](docs/PprDslToUVL.md). `ROUNDTRIP`: not finished|
 |UVL to PPR-DSL|not finished, `ONE_WAY` stops with an error|
-|Writing PPR-DSL files|not finished, not every written file can be read again|
+|Writing PPR-DSL files|works, tested with the same files: after writing and reading, they are the same|
 
 A product that is only used, but not defined in the file, is added to the model by the PPR-DSL library.
 
@@ -40,9 +40,11 @@ The plugin is then in `target/ppr-dsl-plugin-0.1.0-SNAPSHOT-plugin.jar`.
 
 ## PPR-DSL library
 
-The plugin uses the PPR-DSL library of TU Wien (`ppr-dsl` and `ppr-model`, version 1.1.0) to read and write files. It is not on Maven Central, so its files are stored in `lib/`, and `pom.xml` declares this folder as a Maven repository.
+The plugin uses the PPR-DSL library of TU Wien (`ppr-dsl` and `ppr-model`) to read and write files. It is not on Maven Central, so its files are stored in `lib/`, and `pom.xml` declares this folder as a Maven repository.
 
-**Alternative: the server of TU Wien.** The files in `lib/` are unchanged copies from there. To use the server instead, replace the repository in `pom.xml` with:
+**Our version:** `1.1.0-travart1` is not an official version. It is version 1.1.0 of TU Wien with [our fixes](lib/at/sqi/ppr/changes/ppr-dsl-fixes.md), because files that were written with version 1.1.0 cannot be read again. The [patch](lib/at/sqi/ppr/changes/ppr-dsl-fixes.patch) contains all changes. The jars are the published ones, only the changed classes were compiled again. As soon as TU Wien publishes a version with the fixes, the plugin will use it.
+
+**Alternative: the server of TU Wien.** It has the official versions. Version 1.1.0 of 8 February 2023 was the newest one [there](https://cdl-sqi.ifs.tuwien.ac.at/artifactory/libs-release/at/sqi/ppr/) on 30 December 2026. With it, reading works, but writing does not. To use the server, replace the repository in `pom.xml` with the following one, and change the version of `ppr-dsl` and `ppr-model`:
 
 ```xml
 <repository>
@@ -53,7 +55,7 @@ The plugin uses the PPR-DSL library of TU Wien (`ppr-dsl` and `ppr-model`, versi
 
 The folder `lib/` is then not needed, but the build only works while the server can be reached.
 
-**For an update,** look for a new version [on the server](https://cdl-sqi.ifs.tuwien.ac.at/artifactory/libs-release/at/sqi/ppr/). Version 1.1.0 of 8 February 2023 was the newest one on 30 December 2026. Add the `jar`, the `pom` and their `sha1` files of `ppr-dsl` and `ppr-model`, and the `pom` of `ppr-parent`, to `lib/at/sqi/ppr`, change the version in `pom.xml`, and delete the old folders.
+**For an update,** add the `jar`, the `pom` and their `sha1` files of `ppr-dsl` and `ppr-model`, and the `pom` of `ppr-parent`, to `lib/at/sqi/ppr`, change the version in `pom.xml`, and delete the old folders.
 
 ## Licence
 
