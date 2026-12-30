@@ -143,7 +143,8 @@ class ElementAttributes {
 	}
 
 	private boolean isTransformedDifferently(final Attribute<?> attribute) {
-		return TRANSFORMED_DIFFERENTLY.contains(attribute.getName()) || attribute.getValue() instanceof Constraint
+		return TRANSFORMED_DIFFERENTLY.contains(attribute.getName())
+				|| attribute.getName().matches(PprMetadata.KEY + "\\d+") || attribute.getValue() instanceof Constraint
 				|| attribute.getValue() instanceof Collection<?> values
 						&& values.stream().allMatch(Constraint.class::isInstance);
 	}

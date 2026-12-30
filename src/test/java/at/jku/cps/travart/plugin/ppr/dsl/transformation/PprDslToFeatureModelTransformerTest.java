@@ -173,7 +173,7 @@ class PprDslToFeatureModelTransformerTest {
 	void onlyAttributesOfTheModelAreWritten() {
 		Set<String> attributes = uvl.getFeatureMap().values().stream()
 				.flatMap(feature -> feature.getAttributes().keySet().stream()).collect(Collectors.toSet());
-		assertEquals(Set.of("abstract", "extended__", "visibility"), attributes);
+		assertEquals(Set.of("abstract", "visibility"), attributes);
 	}
 
 	private FeatureModel transform(String text) throws Exception {

@@ -66,7 +66,6 @@ public class PprDslToFeatureModelTransformer {
 		TraVarTUtils.addFeature(fm, root);
 		TraVarTUtils.setAbstract(root, true);
 		TraVarTUtils.setRoot(fm, root);
-		TraVarTUtils.setExtendedFeatureModel(fm, true);
 		new ProductTransformer(fm, prefix + DefaultPprDslTransformationProperties.PRODUCT_ROOT, asq).transform();
 		new ElementTransformer(fm, prefix + DefaultPprDslTransformationProperties.RESOURCE_ROOT,
 				asq.getResources().values().stream().map(PprElement::new).toList()).transform();

@@ -15,10 +15,9 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
+import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
@@ -36,7 +35,6 @@ import at.sqi.ppr.model.constraint.Constraint;
 import at.sqi.ppr.model.process.Process;
 import at.sqi.ppr.model.product.Product;
 import at.sqi.ppr.model.resource.Resource;
-import de.vill.model.Attribute;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 
@@ -56,9 +54,9 @@ class PprMetadata {
 
 	void write(final AssemblySequence asq) throws NotSupportedVariabilityTypeException {
 		try {
-			final Map<String, Attribute<?>> others = new LinkedHashMap<>();
+			final List<String> others = new ArrayList<>();
 			for (final NamedObject attribute : asq.getDefinedAttributes().values()) {
-				add(others, new AttributeDslSerializer().serializeAttribute(attribute));
+				others.add(new AttributeDslSerializer().serializeAttribute(attribute));
 			}
 			// Only products can have the same name as another element, so they are the first
 			for (final Product product : asq.getProducts().values()) {
@@ -67,7 +65,7 @@ class PprMetadata {
 				if (isPart(product.getId(), asq)) {
 					write(product.getId(), text);
 				} else {
-					add(others, text);
+					others.add(text);
 				}
 			}
 			for (final Resource resource : asq.getResources().values()) {
@@ -81,9 +79,9 @@ class PprMetadata {
 						: new ProcessDslSerializer().serializeProcess(process, asq));
 			}
 			for (final Constraint constraint : asq.getGlobalConstraints()) {
-				add(others, new ConstraintDslSerializer().serializeConstraint(constraint));
+				others.add(new ConstraintDslSerializer().serializeConstraint(constraint));
 			}
-			TraVarTUtils.addAttribute(model.getRootFeature(), KEY, others);
+			writeOthers(others);
 		} catch (final DslSerializerException e) {
 			throw new NotSupportedVariabilityTypeException(e);
 		}
@@ -103,10 +101,12 @@ class PprMetadata {
 		TraVarTUtils.addAttribute(model.getFeatureMap().get(feature), KEY, escape(text));
 	}
 
-	/** Names each text after its kind and with a number, because UVL does not keep the order. */
-	private void add(final Map<String, Attribute<?>> texts, final String text) {
-		final String key = text.substring(0, text.indexOf(' ')).toLowerCase() + (texts.size() + 1);
-		texts.put(key, new Attribute<>(key, escape(text), model.getRootFeature()));
+	/** One attribute for each text, because not every plugin can read lists and nested attributes. */
+	private void writeOthers(final List<String> texts) {
+		TraVarTUtils.addAttribute(model.getRootFeature(), KEY, true);
+		for (int i = 0; i < texts.size(); i++) {
+			TraVarTUtils.addAttribute(model.getRootFeature(), KEY + (i + 1), escape(texts.get(i)));
+		}
 	}
 
 	/** UVL texts have one line and no single quotes. */
@@ -120,18 +120,15 @@ class PprMetadata {
 
 	/** Returns whether the model was written in the PPR-DSL. */
 	boolean exists() {
-		return get(model.getRootFeature()) instanceof Map;
+		return Boolean.TRUE.equals(get(model.getRootFeature()));
 	}
 
 	/** Returns the definitions of attributes, the complete products and the constraints. */
 	List<String> readOthers() {
-		return ((Map<?, ?>) get(model.getRootFeature())).entrySet().stream()
-				.sorted(Comparator.comparing(entry -> number(entry.getKey().toString())))
-				.map(entry -> unescape(((Attribute<?>) entry.getValue()).getValue().toString())).toList();
-	}
-
-	private int number(final String key) {
-		return Integer.parseInt("0" + key.replaceAll("\\D", ""));
+		return model.getRootFeature().getAttributes().values().stream()
+				.filter(attribute -> attribute.getName().matches(KEY + "\\d{1,9}"))
+				.sorted(Comparator.comparing(attribute -> Integer.parseInt(attribute.getName().substring(KEY.length()))))
+				.map(attribute -> unescape(attribute.getValue().toString())).toList();
 	}
 
 	/** Returns the element of a feature. New features have none. */

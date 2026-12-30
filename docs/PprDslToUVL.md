@@ -50,13 +50,13 @@ The attribute `pprDsl` stores what is written in the PPR-DSL:
 |At|Content|
 |---|-------|
 |the feature of an element|the element|
-|the root|everything that is not a feature, with a number for the order: the definitions of the attributes (`attribute1`), the complete products (`product2`) and the constraints (`constraint3`)|
+|the root|`true`. The attributes `pprDsl1`, `pprDsl2` and so on store everything that is not a feature: the definitions of the attributes, the complete products and the constraints|
 
 For example:
 
 ```
 features
-    truck_dsl {pprDsl {product1 'Product "Truck1": { name: "Truck1", requires: ["Tank"] }'}, abstract true}
+    truck_dsl {pprDsl true, pprDsl1 'Product "Truck1": { name: "Truck1", requires: ["Tank"] }', abstract true}
         mandatory
             product {abstract true}
                 optional
