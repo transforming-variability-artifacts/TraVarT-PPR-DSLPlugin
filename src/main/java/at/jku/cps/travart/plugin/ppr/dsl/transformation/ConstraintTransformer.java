@@ -41,6 +41,9 @@ class ConstraintTransformer {
 
 	private static final Logger LOGGER = LogManager.getLogger();
 
+	private record Relation(PprKind<?> kind, String name, String other, boolean isExcludes) {
+	}
+
 	private final AssemblySequence asq;
 	private final PprKinds kinds;
 	private final ConstraintDefinitionWriter writer;
@@ -65,6 +68,11 @@ class ConstraintTransformer {
 		asq.getGlobalConstraints().add(new at.sqi.ppr.model.constraint.Constraint(newId(), definition.get()));
 	}
 
+	/** Returns whether the PPR-DSL has something for this constraint. */
+	boolean isPossible(final Constraint constraint) {
+		return findRelation(constraint).isPresent() || writer.write(constraint).isPresent();
+	}
+
 	private String newId() {
 		final Collection<String> used = new HashSet<>();
 		asq.getGlobalConstraints().forEach(constraint -> used.add(constraint.getId()));
@@ -77,24 +85,30 @@ class ConstraintTransformer {
 
 	/** <code>A => B</code> and <code>A => !B</code> are attributes of the element A. */
 	private boolean addRequiresOrExcludes(final Constraint constraint) {
+		final Optional<Relation> relation = findRelation(constraint);
+		relation.ifPresent(found -> {
+			if (found.isExcludes()) {
+				found.kind().addExcluded(found.name(), found.other());
+			} else {
+				found.kind().addRequired(found.name(), found.other());
+			}
+		});
+		return relation.isPresent();
+	}
+
+	private Optional<Relation> findRelation(final Constraint constraint) {
 		if (!(withoutParentheses(constraint) instanceof ImplicationConstraint implication)) {
-			return false;
+			return Optional.empty();
 		}
 		final Optional<String> left = findName(implication.getLeft());
 		final Constraint right = withoutParentheses(implication.getRight());
 		final boolean isExcludes = right instanceof NotConstraint;
 		final Optional<String> other = findName(right instanceof NotConstraint not ? not.getContent() : right);
 		if (left.isEmpty() || other.isEmpty() || left.equals(other)) {
-			return false;
+			return Optional.empty();
 		}
-		final Optional<PprKind<?>> kind = kinds.findKind(left.get())
-				.filter(elements -> elements.contains(other.get()));
-		if (isExcludes) {
-			kind.ifPresent(elements -> elements.addExcluded(left.get(), other.get()));
-		} else {
-			kind.ifPresent(elements -> elements.addRequired(left.get(), other.get()));
-		}
-		return kind.isPresent();
+		return kinds.findKind(left.get()).filter(elements -> elements.contains(other.get()))
+				.map(elements -> new Relation(elements, left.get(), other.get(), isExcludes));
 	}
 
 	private Constraint withoutParentheses(final Constraint constraint) {

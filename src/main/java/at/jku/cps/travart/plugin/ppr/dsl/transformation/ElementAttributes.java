@@ -55,7 +55,8 @@ class ElementAttributes {
 			DslAttributeConstants.OUTPUTS, DslAttributeConstants.RESOURCES);
 	private static final Set<String> TRANSFORMED_DIFFERENTLY = Set.of(
 			DefaultModelTransformationProperties.ABSTRACT_ATTRIBUTE,
-			DefaultModelTransformationProperties.EXTENDED_FEATURE_MODEL, PprMetadata.KEY);
+			DefaultModelTransformationProperties.EXTENDED_FEATURE_MODEL, PprMetadata.KEY, UvlMetadata.FEATURE,
+			UvlMetadata.GROUP, UvlMetadata.CONSTRAINTS);
 
 	private final AssemblySequence asq;
 	private final PprKinds kinds;
@@ -67,17 +68,23 @@ class ElementAttributes {
 
 	/** Marks a product as a part or as a complete product. */
 	void setPartial(final Product product, final boolean isPartial) {
-		final NamedObject definition = asq.getDefinedAttributes()
-				.computeIfAbsent(DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_ATTRIBUTE, name -> {
-					final NamedObject attribute = define(name, DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_TYPE,
-							kinds.getProducts());
-					attribute.setDescription(DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_DESCRIPTION);
-					attribute.setDefaultValue(DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_DEFAULT_VALUE);
-					return attribute;
-				});
-		final NamedObject partial = new NamedObject(definition);
-		partial.setValue(String.valueOf(isPartial));
-		product.getAttributes().put(definition.getName(), partial);
+		setText(product, DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_ATTRIBUTE, String.valueOf(isPartial),
+				DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_DESCRIPTION,
+				DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_DEFAULT_VALUE);
+	}
+
+	/** Sets an attribute. If it is not defined yet, the description and the default value are used. */
+	void setText(final Product product, final String name, final String value, final String description,
+			final String defaultValue) {
+		final NamedObject definition = asq.getDefinedAttributes().computeIfAbsent(name, key -> {
+			final NamedObject attribute = define(key, TEXT, kinds.getProducts());
+			attribute.setDescription(description);
+			attribute.setDefaultValue(defaultValue);
+			return attribute;
+		});
+		final NamedObject attribute = new NamedObject(definition);
+		attribute.setValue(value);
+		product.getAttributes().put(name, attribute);
 	}
 
 	/** Adds the attributes of the features to their elements, except for the ignored ones. */
@@ -111,19 +118,28 @@ class ElementAttributes {
 	}
 
 	private boolean isPossible(final Attribute<?> attribute, final PprKind<?> kind) {
+		if (!isWritable(attribute, kind)) {
+			return false;
+		}
+		// The first feature with the attribute decides its type
+		asq.getDefinedAttributes().computeIfAbsent(attribute.getName(),
+				name -> define(name, typeOf(attribute.getValue()), kind));
+		return isStored(attribute, kind);
+	}
+
+	/** Returns whether the elements of the model have this attribute with the same type. */
+	boolean isStored(final Attribute<?> attribute, final PprKind<?> kind) {
+		return isWritable(attribute, kind) && kind.definitions().containsKey(attribute.getName())
+				&& typeOf(attribute.getValue()).equals(typeOf(kind.definitions().get(attribute.getName())));
+	}
+
+	private boolean isWritable(final Attribute<?> attribute, final PprKind<?> kind) {
 		final Object value = attribute.getValue();
-		final boolean isWritable = !USED.contains(attribute.getName())
+		return !USED.contains(attribute.getName())
 				&& !(DslConstants.PROCESS_ENTITY.equals(kind.name()) && USED_BY_PROCESSES.contains(attribute.getName()))
 				&& !attribute.getName().matches(".*[:\"{}\\[\\]].*")
 				&& (value instanceof Number || value instanceof Boolean
 						|| value instanceof String text && !text.contains("\"") && !text.contains("\n"));
-		if (!isWritable) {
-			return false;
-		}
-		// The first feature with the attribute decides its type
-		asq.getDefinedAttributes().computeIfAbsent(attribute.getName(), name -> define(name, typeOf(value), kind));
-		return kind.definitions().containsKey(attribute.getName())
-				&& typeOf(value).equals(typeOf(kind.definitions().get(attribute.getName())));
 	}
 
 	private boolean isTransformedDifferently(final Attribute<?> attribute) {

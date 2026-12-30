@@ -6,7 +6,7 @@ Other information, such as costs and the order of processes, is not part of the 
 
 The root is the name of the file. UVL does not allow dots in names, so `truck.dsl` becomes `truck_dsl`. A UVL file with an element that has a dot in its unique name cannot be read.
 
-Both strategies use the same rules. `ROUNDTRIP` also stores [metadata](#metadata), and it does not optimize the model.
+Both strategies use the same rules. `ROUNDTRIP` also stores [metadata](#metadata), and it does not optimize the model. A PPR-DSL model that comes from UVL is [restored](UVLToPprDsl.md#the-way-back) instead.
 
 ## Products
 

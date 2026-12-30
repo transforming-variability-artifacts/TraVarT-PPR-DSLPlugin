@@ -4,13 +4,14 @@ This plugin adds the Product-Process-Resource Domain-Specific Language (PPR-DSL)
 
 ## State
 
-The plugin is being updated to the current version of [TraVarT](https://github.com/transforming-variability-artifacts/TraVarT):
+The plugin works with the current version of [TraVarT](https://github.com/transforming-variability-artifacts/TraVarT):
 
 |Part|State|
 |----|-----|
 |Reading PPR-DSL files|works, tested with six [case studies](src/test/resources/cpps-var-case-studies)|
-|PPR-DSL to UVL|works, see [the rules](docs/PprDslToUVL.md). With `ROUNDTRIP`, the UVL model contains [metadata](docs/PprDslToUVL.md#metadata), so that the original can be restored|
-|UVL to PPR-DSL|`ONE_WAY`: works, see [the rules](docs/UVLToPprDsl.md). `ROUNDTRIP`: works for models that were written in the PPR-DSL. For models that were written in UVL, the metadata is not finished|
+|PPR-DSL to UVL|works, see [the rules](docs/PprDslToUVL.md)|
+|UVL to PPR-DSL|works, see [the rules](docs/UVLToPprDsl.md)|
+|Round trip|works in both directions. With the strategy `ROUNDTRIP`, the result contains metadata ([in UVL](docs/PprDslToUVL.md#metadata), [in the PPR-DSL](docs/UVLToPprDsl.md#metadata)), so that the original can be restored. `ONE_WAY` writes no metadata|
 |Writing PPR-DSL files|works, tested with the same files: after writing and reading, they are the same|
 
 A product that is only used, but not defined in the file, is added to the model by the PPR-DSL library.

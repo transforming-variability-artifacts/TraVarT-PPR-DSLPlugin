@@ -38,6 +38,16 @@ public class PprDslToFeatureModelTransformer {
 	private static final Logger LOGGER = LogManager.getLogger();
 
 	private final CoreModelFactory factory = CoreModelFactory.getInstance();
+	private final String prefix;
+
+	public PprDslToFeatureModelTransformer() {
+		this("");
+	}
+
+	/** @param prefix added to the names of the features above all products, processes and resources */
+	PprDslToFeatureModelTransformer(final String prefix) {
+		this.prefix = prefix;
+	}
 
 	public FeatureModel transform(final AssemblySequence asq, final String modelName)
 			throws NotSupportedVariabilityTypeException {
@@ -57,10 +67,10 @@ public class PprDslToFeatureModelTransformer {
 		TraVarTUtils.setAbstract(root, true);
 		TraVarTUtils.setRoot(fm, root);
 		TraVarTUtils.setExtendedFeatureModel(fm, true);
-		new ProductTransformer(fm, asq).transform();
-		new ElementTransformer(fm, DefaultPprDslTransformationProperties.RESOURCE_ROOT, asq.getResources().values().stream().map(PprElement::new).toList())
-				.transform();
-		new ProcessTransformer(fm, asq).transform();
+		new ProductTransformer(fm, prefix + DefaultPprDslTransformationProperties.PRODUCT_ROOT, asq).transform();
+		new ElementTransformer(fm, prefix + DefaultPprDslTransformationProperties.RESOURCE_ROOT,
+				asq.getResources().values().stream().map(PprElement::new).toList()).transform();
+		new ProcessTransformer(fm, prefix + DefaultPprDslTransformationProperties.PROCESS_ROOT, asq).transform();
 		createGlobalConstraints(fm, asq);
 		removeEmptyGroups(root);
 		return fm;

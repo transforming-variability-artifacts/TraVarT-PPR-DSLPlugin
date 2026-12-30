@@ -16,11 +16,14 @@
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.logicng.datastructures.Assignment;
+import org.logicng.formulas.FType;
 import org.logicng.formulas.Formula;
 import org.logicng.formulas.FormulaFactory;
 
@@ -28,9 +31,14 @@ import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 import de.vill.model.Group;
+import de.vill.model.constraint.AndConstraint;
 import de.vill.model.constraint.Constraint;
+import de.vill.model.constraint.EquivalenceConstraint;
 import de.vill.model.constraint.ImplicationConstraint;
 import de.vill.model.constraint.LiteralConstraint;
+import de.vill.model.constraint.NotConstraint;
+import de.vill.model.constraint.OrConstraint;
+import de.vill.model.constraint.ParenthesisConstraint;
 
 /**
  * Writes the groups and the constraints of a model in the same way, so that two
@@ -44,6 +52,8 @@ class UvlRules {
 	private final Assignment selection;
 	private final List<Constraint> rules = new ArrayList<>();
 	private final Set<Formula> known = new HashSet<>();
+	/** The known parts with several alternatives by their first one, because searching all is slow. */
+	private final Map<Formula, List<Formula>> choices = new HashMap<>();
 
 	/**
 	 * @param model          the model
@@ -71,11 +81,21 @@ class UvlRules {
 	}
 
 	private void add(final Constraint rule) {
-		if (!contains(rule)) {
+		if (!isLogical(rule)) {
 			rules.add(rule);
-			if (isLogical(rule)) {
-				known.addAll(split(rule));
+			return;
+		}
+		boolean isNew = false;
+		for (final Formula part : split(rule)) {
+			if (known.add(part)) {
+				isNew = true;
+				if (part.type() == FType.OR) {
+					choices.computeIfAbsent(part.iterator().next(), first -> new ArrayList<>()).add(part);
+				}
 			}
+		}
+		if (isNew) {
+			rules.add(rule);
 		}
 	}
 
@@ -91,11 +111,25 @@ class UvlRules {
 
 	/** <code>A & (B | C)</code> are two parts, <code>A</code> and <code>B | C</code>. */
 	private List<Formula> split(final Constraint rule) {
-		final Formula formula = TraVarTUtils.buildFormulaFromConstraint(rule, factory).nnf().restrict(selection).nnf();
+		final Formula formula = toFormula(rule).nnf().restrict(selection).nnf();
 		return switch (formula.type()) {
 			case TRUE -> List.of();
 			case AND -> formula.stream().toList();
 			default -> List.of(formula);
+		};
+	}
+
+	/** The PPR-DSL has no equivalence, so it is always written as two implications. */
+	private Formula toFormula(final Constraint rule) {
+		return switch (rule) {
+			case EquivalenceConstraint c -> factory.and(factory.implication(toFormula(c.getLeft()), toFormula(c.getRight())),
+					factory.implication(toFormula(c.getRight()), toFormula(c.getLeft())));
+			case ImplicationConstraint c -> factory.implication(toFormula(c.getLeft()), toFormula(c.getRight()));
+			case AndConstraint c -> factory.and(c.getChildren().stream().map(this::toFormula).toList());
+			case OrConstraint c -> factory.or(c.getChildren().stream().map(this::toFormula).toList());
+			case NotConstraint c -> factory.not(toFormula(c.getContent()));
+			case ParenthesisConstraint c -> toFormula(c.getContent());
+			default -> TraVarTUtils.buildFormulaFromConstraint(rule, factory);
 		};
 	}
 
@@ -106,7 +140,18 @@ class UvlRules {
 
 	/** Returns whether the model says the same, maybe with several rules. */
 	boolean contains(final Constraint rule) {
-		return isLogical(rule) && known.containsAll(split(rule));
+		return isLogical(rule) && split(rule).stream().allMatch(part -> known.contains(part) || isWeaker(part));
+	}
+
+	/** <code>A => B | C</code> says nothing new if <code>A => B</code> is known. */
+	private boolean isWeaker(final Formula part) {
+		if (part.type() != FType.OR) {
+			return false;
+		}
+		final Set<Formula> alternatives = new HashSet<>(part.stream().toList());
+		return alternatives.stream().anyMatch(alternative -> known.contains(alternative)
+				|| choices.getOrDefault(alternative, List.of()).stream()
+						.anyMatch(other -> other.stream().allMatch(alternatives::contains)));
 	}
 
 	boolean containsRequires(final String name, final String required) {

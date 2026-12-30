@@ -78,7 +78,7 @@ public class FeatureModelToPprDslTransformer {
 	}
 
 	/** An abstract product of the PPR-DSL is never used without an implementation. */
-	private boolean isAbstractPossible(final Feature feature) {
+	boolean isAbstractPossible(final Feature feature) {
 		return !TraVarTUtils.hasChildren(feature) || feature.getChildren().stream()
 				.anyMatch(group -> new GroupCardinality(null, group).getLower() > 0);
 	}

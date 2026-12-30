@@ -34,8 +34,8 @@ class ProcessTransformer extends ElementTransformer {
 
 	private final AssemblySequence assemblySequence;
 
-	ProcessTransformer(final FeatureModel model, final AssemblySequence assemblySequence) {
-		super(model, DefaultPprDslTransformationProperties.PROCESS_ROOT, assemblySequence.getProcesses().values().stream().map(PprElement::new).toList());
+	ProcessTransformer(final FeatureModel model, final String rootName, final AssemblySequence assemblySequence) {
+		super(model, rootName, assemblySequence.getProcesses().values().stream().map(PprElement::new).toList());
 		this.assemblySequence = assemblySequence;
 	}
 

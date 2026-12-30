@@ -1,6 +1,6 @@
 # UVL to PPR-DSL
 
-Every feature of the UVL model becomes a product of the PPR-DSL model that is a part (`partialProduct: "true"`). These are the rules of the strategy `ONE_WAY`. For a model that was written in UVL, `ROUNDTRIP` uses the same rules, but its metadata is not finished yet. A model that was written in the PPR-DSL is [restored](PprDslToUVL.md#the-way-back).
+Every feature of the UVL model becomes a product of the PPR-DSL model that is a part (`partialProduct: "true"`). Both strategies use the same rules. `ROUNDTRIP` also stores [metadata](#metadata), so that the UVL model can be restored. A UVL model that comes from the PPR-DSL is [restored](PprDslToUVL.md#the-way-back) instead.
 
 The PPR-DSL model has the same configurations as the UVL model, except for the points in [Not Working](#not-working).
 
@@ -78,7 +78,7 @@ An attribute of a feature becomes an attribute of the product. The PPR-DSL defin
 
 ## Not Working
 
-For each of these points there is a warning.
+For each of these points there is a warning. With `ROUNDTRIP`, the way back restores all of them, but the PPR-DSL does not check the constraints.
 
 |UVL|Result|
 |---|------|
@@ -91,3 +91,40 @@ For each of these points there is a warning.
 |Attributes with a list or other attributes as value, or with quotation marks or line breaks|lost|
 |Attributes with a name that the PPR-DSL uses, such as `name` or `requires`|lost|
 |An attribute with different types, for example a number in one feature and a text in another|only the values with the type of the first feature are kept|
+
+## Metadata
+
+Only with `ROUNDTRIP`. Three attributes of the products store what the PPR-DSL does not have:
+
+|Attribute|At|Content|
+|---------|---|-------|
+|`uvlFeature`|every part|the feature as it is written in UVL, without the features below it|
+|`uvlGroup`|every part, except for the root|the group. `2.1 or Car` is the first feature of the second group below `Car`, which is an `or` group|
+|`uvlConstraints`|the root|all constraints, also the ones that the PPR-DSL cannot express|
+
+For example:
+
+```
+Product "Car": { ..., uvlConstraints: "Radio => Speed > 100", uvlFeature: "Car {cost 2}" }
+Product "Radio": { ..., implements: ["Car"], uvlFeature: "Radio", uvlGroup: "1.1 optional Car" }
+```
+
+The PPR-DSL has no double quotes and no line breaks in texts, so they are stored as `&quot;` and `&#10;`, and `&` as `&amp;`.
+
+## The Way Back
+
+`ROUNDTRIP` from PPR-DSL to UVL reads the metadata. **If the PPR-DSL model was not changed, the UVL model is the original one.** Only these points are different: the `namespace` and comments are lost, a constraint that occurs twice is written once, and a constraint that was an attribute of a feature is below `constraints`.
+
+**If the PPR-DSL model was changed, it decides:** the new UVL model has the same configurations as the changed PPR-DSL model. The rest stays as it was.
+
+|Change in the PPR-DSL model|UVL model|
+|---------------------------|---------|
+|New part|a new optional feature below the part that it implements, or below the root|
+|Deleted part|the feature and its constraints are removed. The features below it must implement something else, otherwise they are below the root|
+|Renamed part|the feature keeps its place and its properties. Its constraints are created from the PPR-DSL. Constraints that the PPR-DSL cannot express are lost, with a warning|
+|`implements` another part|the feature is moved, and it is optional there|
+|Deleted `requires`, `excludes` or `Constraint`|the constraint is removed. If it belongs to a group, the features become optional, or the group becomes an `or` group|
+|New `requires`, `excludes` or `Constraint`|a new constraint, see [PPR-DSL to UVL](PprDslToUVL.md)|
+|Attributes and `isAbstract`|the feature gets the new value|
+
+**A UVL model has no processes, resources and concrete complete products.** If the PPR-DSL model has new ones, or if `<root>_product` no longer requires the root, it is not a UVL model any more. Then there is a warning, and it is transformed like every other [PPR-DSL model](PprDslToUVL.md), with metadata for the way back. Nothing is lost, but the original groups are only in the metadata.

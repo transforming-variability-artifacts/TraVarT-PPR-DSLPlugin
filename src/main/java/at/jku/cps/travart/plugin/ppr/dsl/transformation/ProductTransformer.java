@@ -32,12 +32,12 @@ class ProductTransformer extends ElementTransformer {
 
 	private final ProductParts parts;
 
-	ProductTransformer(final FeatureModel model, final AssemblySequence assemblySequence) {
-		this(model, new ProductParts(assemblySequence));
+	ProductTransformer(final FeatureModel model, final String rootName, final AssemblySequence assemblySequence) {
+		this(model, rootName, new ProductParts(assemblySequence));
 	}
 
-	private ProductTransformer(final FeatureModel model, final ProductParts parts) {
-		super(model, DefaultPprDslTransformationProperties.PRODUCT_ROOT, parts.getParts().stream().map(PprElement::new).toList());
+	private ProductTransformer(final FeatureModel model, final String rootName, final ProductParts parts) {
+		super(model, rootName, parts.getParts().stream().map(PprElement::new).toList());
 		this.parts = parts;
 	}
 

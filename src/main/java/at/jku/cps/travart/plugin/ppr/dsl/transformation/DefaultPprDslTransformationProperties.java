@@ -26,7 +26,6 @@ public final class DefaultPprDslTransformationProperties {
 	public static final String VISIBILITY = "visibility";
 
 	public static final String PARTIAL_PRODUCT_ATTRIBUTE = "partialProduct";
-	public static final String PARTIAL_PRODUCT_TYPE = "String";
 	public static final String PARTIAL_PRODUCT_DESCRIPTION = "Specifies if the given product is a partial one";
 	public static final String PARTIAL_PRODUCT_DEFAULT_VALUE = "false";
 

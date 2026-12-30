@@ -20,13 +20,15 @@ import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.sqi.ppr.model.AssemblySequence;
 import de.vill.model.FeatureModel;
 
-/** Restores a model that was written in the PPR-DSL. */
+/** Restores a model that was written in the PPR-DSL. All others are stored for the way back. */
 public class FeatureModelToPprDslRoundtripTransformer {
 
 	public AssemblySequence transform(final FeatureModel model) throws NotSupportedVariabilityTypeException {
 		if (!new PprMetadata(model).exists()) {
 			// The model was written in UVL
-			return new FeatureModelToPprDslTransformer().transform(model);
+			final AssemblySequence transformed = new FeatureModelToPprDslTransformer().transform(model);
+			new UvlMetadata(transformed).write(model);
+			return transformed;
 		}
 		final AssemblySequence asq = new PprMetadataReader(model).read();
 		new PprModelUpdater(asq, model).update();
