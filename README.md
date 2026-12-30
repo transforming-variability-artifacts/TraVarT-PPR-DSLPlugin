@@ -9,11 +9,22 @@ The plugin is being updated to the current version of [TraVarT](https://github.c
 |Part|State|
 |----|-----|
 |Reading PPR-DSL files|works, tested with six [case studies](src/test/resources/cpps-var-case-studies)|
-|PPR-DSL to UVL|`ONE_WAY`: works, some rules will still change, see [the rules](docs/PprDslToUVL.md). `ROUNDTRIP`: not finished|
+|PPR-DSL to UVL|`ONE_WAY`: works, see [the rules](docs/PprDslToUVL.md). `ROUNDTRIP`: not finished|
 |UVL to PPR-DSL|not finished, `ONE_WAY` stops with an error|
 |Writing PPR-DSL files|not finished, not every written file can be read again|
 
 A product that is only used, but not defined in the file, is added to the model by the PPR-DSL library.
+
+## Differences to the Papers
+
+The rules are based on the [papers](#publications), but differ in these points:
+
+|Point|Papers|This plugin|
+|-----|------|-----------|
+|Result|separate models for products, processes and resources: feature models, or a decision model for the processes, and constraints between them|one UVL model with all three|
+|Products and processes|the constraints between the models can also link a product to its process, `Pipe2 => InsertPipe2`|only a process requires its input products, `InsertPipe2 => Pipe2`, because this is what `inputs` in the PPR-DSL says. So a product can be selected without its processes. The other direction would force all processes of a product, even if one is enough|
+|Visibility of a process|hides the process in the configurator until its products and processes are selected|an attribute, and constraints with the same meaning|
+|Abstract elements|not always with an implementation|always with at least one implementation, see [the comparison](docs/PprDslToUVL.md#compared-to-the-published-models)|
 
 ## Build
 

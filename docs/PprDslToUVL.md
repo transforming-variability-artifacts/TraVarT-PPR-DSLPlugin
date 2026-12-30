@@ -16,8 +16,10 @@ These are the rules of the strategy `ONE_WAY`. The strategy `ROUNDTRIP` is not f
 2. **`implements`:** With one element, the feature is placed below it. With several elements, the feature stays below `product`, `resource` or `process`, and requires all of them.
 3. **`children`:** A part that implements nothing and is a child of exactly one other part is placed below it.
 4. **`requires`** and **`excludes`** become the constraints `A => B` and `A => !B`.
-5. **`resources`** of a process: the process requires them, `InstallTank => Robots`.
-6. **`deltaFile`** becomes an attribute if it is not empty.
+5. **`inputs`** of a process: the process requires these products, `InsertDumper => Dumper`.
+6. **`resources`** of a process: the process requires them, `InstallTank => Robots`.
+7. **`deltaFile`** becomes an attribute if it is not empty.
+8. **Visibility:** Every process has the attribute `visibility`. It contains the input products and the required processes, `'isSelected(Dumper) && isSelected(InsertChassis)'`. For an abstract process, it is `false`. UVL does not evaluate it, the constraints of rules 4 and 5 say the same.
 
 If a name is used twice, the transformation stops with an error.
 
@@ -31,4 +33,4 @@ The tests compare the products with the published models of the [case studies](.
 2. A complete product is replaced by the parts that it requires. For example, `Truck1 implies InstallTank` becomes `Tank => InstallTank`.
 3. If a definition cannot be read, or uses an unknown element, the transformation stops with an error.
 
-At the end, constraints and features that are not needed are removed, see [Optimizing Models](https://github.com/transforming-variability-artifacts/TraVarT/blob/main/docs/Optimizer.md).
+At the end, constraints and features that are not needed are removed. If the constraints of an element contradict each other, it can never be used. Then it is not in the UVL model, and there is a warning, see [Optimizing Models](https://github.com/transforming-variability-artifacts/TraVarT/blob/main/docs/Optimizer.md).

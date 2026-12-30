@@ -93,10 +93,10 @@ class PprDslToFeatureModelTransformerTest {
 
 	@Test
 	void abstractElementNeedsAnImplementation() {
-		// They exclude each other
+		// The engines and robots exclude each other. The processes do too, but already because of their products
 		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Engine"));
 		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Robot"));
-		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Mount"));
+		assertEquals(Set.of(GroupType.OR), groupsBelow("Mount"));
 	}
 
 	@Test
@@ -135,6 +135,25 @@ class PprDslToFeatureModelTransformerTest {
 				Process "Paint": { name: "Paint", resources: [ { resourceId: "Robot" } ] }
 				""");
 		assertEquals(List.of("Paint => Robot"), constraints());
+	}
+
+	@Test
+	void processRequiresItsInputProducts() {
+		assertTrue(constraints().containsAll(List.of("MountGas => Gas", "MountElectric => Radio")),
+				() -> constraints().toString());
+	}
+
+	@Test
+	void elementWithAContradictionIsRemoved() throws Exception {
+		uvl = transform("""
+				Attribute "partialProduct": { description: "", defaultValue: "false", type: "String" }
+				Product "A": { name: "A", partialProduct: "true" }
+				Product "B": { name: "B", partialProduct: "true", excludes: [ "A" ] }
+				Process "BuildA": { name: "BuildA", inputs: [ { productId: "A" } ] }
+				Process "BuildB": { name: "BuildB", inputs: [ { productId: "B" } ], requires: [ "BuildA" ] }
+				""");
+		assertTrue(uvl.getFeatureMap().containsKey("BuildA"));
+		assertFalse(uvl.getFeatureMap().containsKey("BuildB"));
 	}
 
 	@Test

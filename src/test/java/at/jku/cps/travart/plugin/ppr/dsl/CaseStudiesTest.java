@@ -125,5 +125,16 @@ class CaseStudiesTest {
 		assertTrue(configurations.isPossible(List.of("Tank", "InstallTank"), List.of()));
 		assertFalse(configurations.isPossible(List.of("Tank"), List.of("InstallTank")));
 		assertTrue(configurations.isPossible(List.of("Dumper", "InstallDumper"), List.of()));
+		assertFalse(configurations.isPossible(List.of("Tank", "InstallDumper"), List.of()));
+	}
+
+	@ParameterizedTest
+	@CsvSource({"chesspiece, 0", "rockerswitch, 0", "shiftfork, 0", "truck, 0",
+			// Processes that require a process for another product, see the README of the case studies
+			"waterfilter, 13", "waterfilter_without_components, 2"})
+	void processesCanBeUsed(String name, int contradictions) throws Exception {
+		Set<String> processes = new HashSet<>(read(name).getProcesses().keySet());
+		processes.removeAll(transform(name).getFeatureMap().keySet());
+		assertEquals(contradictions, processes.size(), processes.toString());
 	}
 }

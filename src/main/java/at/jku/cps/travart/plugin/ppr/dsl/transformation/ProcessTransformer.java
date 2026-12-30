@@ -25,8 +25,8 @@ import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 
 /**
- * A process also requires its resources. Its visibility says which products and
- * processes have to be selected before.
+ * A process also requires its input products and its resources. Its visibility
+ * says which products and processes have to be selected before.
  */
 class ProcessTransformer extends ElementTransformer {
 
@@ -67,6 +67,8 @@ class ProcessTransformer extends ElementTransformer {
 
 	@Override
 	protected void addRequirements(final PprElement element) {
+		assemblySequence.getInputRelationsOfProcess(getProcess(element))
+				.forEach(input -> addRequires(element.id(), input.getProduct().getId()));
 		getProcess(element).getResourceProcessRelations().values()
 				.forEach(relation -> addRequires(element.id(), relation.getResource().getId()));
 	}
