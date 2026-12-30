@@ -59,6 +59,10 @@ The folder `lib/` is then not needed, but the build only works while the server 
 
 **For an update,** add the `jar`, the `pom` and their `sha1` files of `ppr-dsl` and `ppr-model`, and the `pom` of `ppr-parent`, to `lib/at/sqi/ppr`, change the version in `pom.xml`, and delete the old folders.
 
+## Contributors
+
+Information about the contributors can be found [here](CONTRIBUTORS.md).
+
 ## Licence
 
 The plugin is licensed under the [Mozilla Public License 2.0](LICENSE), like TraVarT. The PPR-DSL library in `lib/` is licensed under the [Apache License 2.0](lib/at/sqi/ppr/LICENSE). Both licences are also in the jar of the plugin.
