@@ -78,7 +78,6 @@ public class PPRDSLIPluginImpl implements IPlugin<AssemblySequence> {
 
 	@Override
 	public IStatistics<AssemblySequence> getStatistics() {
-		// TODO Auto-generated method stub
-		return null;
+		return new PprDslStatistics();
 	}
 }

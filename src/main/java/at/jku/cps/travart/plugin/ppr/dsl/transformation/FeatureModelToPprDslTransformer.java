@@ -35,6 +35,7 @@ import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTran
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -43,7 +44,6 @@ import org.logicng.formulas.FormulaFactory;
 import at.jku.cps.travart.core.common.IConfigurable;
 import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
-import at.jku.cps.travart.plugin.ppr.dsl.common.PprDslUtils;
 import at.jku.cps.travart.plugin.ppr.dsl.exception.NotSupportedConstraintType;
 import at.jku.cps.travart.plugin.ppr.dsl.parser.ConstraintDefinitionParser;
 import at.sqi.ppr.dsl.reader.constants.DslConstants;
@@ -87,7 +87,7 @@ public class FeatureModelToPprDslTransformer {
 		product.setAbstract(TraVarTUtils.isAbstract(feature));
 		restoreAttributesFromProperties(feature, product);
 		addPartialProductAttribute(product);
-		PprDslUtils.addProduct(asq, product);
+		addProduct(product);
 
 		for (final Feature child : TraVarTUtils.getChildren(feature)) {
 			convertFeature(child);
@@ -95,7 +95,7 @@ public class FeatureModelToPprDslTransformer {
 	}
 
 	private void addPartialProductAttribute(final Product product) {
-		if (!PprDslUtils.isPartialProduct(product)) {
+		if (!new PprElement(product).isPartial()) {
 			NamedObject attribute = asq.getDefinedAttributes().get(PARTIAL_PRODUCT_ATTRIBUTE);
 			if (attribute == null) {
 				attribute = asq.getProductAttributes().get(PARTIAL_PRODUCT_ATTRIBUTE);
@@ -115,7 +115,7 @@ public class FeatureModelToPprDslTransformer {
 	}
 
 	private void restoreAttributes(final Feature feature) {
-		final Product product = PprDslUtils.getProduct(asq, feature.getFeatureName());
+		final Product product = getProduct(feature.getFeatureName());
 		assert product != null;
 		restoreChildrenListOfProducts(feature, product);
 		restoreImplementsListOfProducts(feature, product);
@@ -191,8 +191,8 @@ public class FeatureModelToPprDslTransformer {
 	private void restoreAttributesFromFeatureTree(final Feature feature) {
 		// if parent feature is a product, it is an implements relation
 		if (feature.getParentFeature() != null && TraVarTUtils.isAbstract(feature.getParentFeature())) {
-			final Product parentProduct = PprDslUtils.getProduct(asq, feature.getParentFeature().getFeatureName());
-			final Product childProduct = PprDslUtils.getProduct(asq, feature.getFeatureName());
+			final Product parentProduct = getProduct(feature.getParentFeature().getFeatureName());
+			final Product childProduct = getProduct(feature.getFeatureName());
 			if (!childProduct.getImplementedProducts().contains(parentProduct)) {
 				childProduct.getImplementedProducts().add(parentProduct);
 			}
@@ -203,9 +203,9 @@ public class FeatureModelToPprDslTransformer {
 			for (final Feature childFeature : children) {
 				final Set<Feature> remChildren = new HashSet<>(children);
 				remChildren.remove(childFeature);
-				final Product childProduct = PprDslUtils.getProduct(asq, childFeature.getFeatureName());
+				final Product childProduct = getProduct(childFeature.getFeatureName());
 				for (final Feature other : remChildren) {
-					final Product otherProduct = PprDslUtils.getProduct(asq, other.getFeatureName());
+					final Product otherProduct = getProduct(other.getFeatureName());
 					childProduct.getExcludes().add(otherProduct);
 				}
 			}
@@ -223,7 +223,7 @@ public class FeatureModelToPprDslTransformer {
 			for (int i = 0; i < size; i++) {
 				final String productName = TraVarTUtils
 						.getAttributeValue(feature, IMPLEMENTED_PRODUCTS_LIST_NAME_NR_ + i).toString();
-				final Product implementedProduct = PprDslUtils.getProduct(asq, productName);
+				final Product implementedProduct = getProduct(productName);
 				assert implementedProduct != null;
 				product.getImplementedProducts().add(implementedProduct);
 			}
@@ -238,7 +238,7 @@ public class FeatureModelToPprDslTransformer {
 			for (int i = 0; i < size; i++) {
 				final String productName = TraVarTUtils.getAttributeValue(feature, CHILDREN_PRODUCTS_LIST_NAME_NR_ + i)
 						.toString();
-				final Product childrenProduct = PprDslUtils.getProduct(asq, productName);
+				final Product childrenProduct = getProduct(productName);
 				assert childrenProduct != null;
 				product.getChildren().add(childrenProduct);
 			}
@@ -253,10 +253,8 @@ public class FeatureModelToPprDslTransformer {
 			final de.vill.model.constraint.Constraint cnf = TraVarTUtils.buildConstraintFromFormula(
 					TraVarTUtils.buildFormulaFromConstraint(constraint, new FormulaFactory()).cnf());
 			if (TraVarTUtils.isRequires(cnf) || TraVarTUtils.isExcludes(cnf)) {
-				final Product left = PprDslUtils.getProduct(asq,
-						TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getLeftConstraint(cnf)));
-				final Product right = PprDslUtils.getProduct(asq,
-						TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getRightConstraint(cnf)));
+				final Product left = getProduct(TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getLeftConstraint(cnf)));
+				final Product right = getProduct(TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getRightConstraint(cnf)));
 				if (left != null && right != null && !left.getRequires().contains(right)) {
 					if (TraVarTUtils.isRequires(cnf)) {
 						left.getRequires().add(right);
@@ -267,7 +265,7 @@ public class FeatureModelToPprDslTransformer {
 			} else {
 				// TODO: check
 				final List<Product> products = constraint.getConstraintSubParts().stream()
-						.map(f -> PprDslUtils.getProduct(asq, f.toString())).collect(Collectors.toList());
+						.map(f -> getProduct(f.toString())).collect(Collectors.toList());
 				final String defintion = toConstraintDefintion(products, constraint);
 				constrNumber++;
 				final Constraint pprConstraint = new Constraint(String.format("Constraint%s", constrNumber), defintion);
@@ -334,8 +332,8 @@ public class FeatureModelToPprDslTransformer {
 			baseProduct.setAbstract(true);
 			// union set of keys is the super type requires field
 			final Set<String> commonNames = TraVarTUtils.getCommonConfigurationNameSet(samples);
-			baseProduct.getRequires().addAll(PprDslUtils.getProducts(asq, commonNames));
-			PprDslUtils.addProduct(asq, baseProduct);
+			baseProduct.getRequires().addAll(getProducts(commonNames));
+			addProduct(baseProduct);
 			// Create the set of names
 			// for each configuration create a sub product ("implements") and set requires
 			// with remaining product names
@@ -351,8 +349,8 @@ public class FeatureModelToPprDslTransformer {
 				final Product product = new Product(productName, productName);
 				product.getImplementedProducts().add(baseProduct);
 				product.setAbstract(false);
-				product.getRequires().addAll(PprDslUtils.getProducts(asq, config));
-				PprDslUtils.addProduct(asq, product);
+				product.getRequires().addAll(getProducts(config));
+				addProduct(product);
 				implProducts.add(product);
 				excludeProducts.add(product);
 			}
@@ -368,4 +366,15 @@ public class FeatureModelToPprDslTransformer {
 		}
 	}
 
+	private void addProduct(final Product product) {
+		asq.getProducts().put(product.getId(), product);
+	}
+
+	private Product getProduct(final String id) {
+		return asq.getProducts().get(id);
+	}
+
+	private Set<Product> getProducts(final Set<String> names) {
+		return names.stream().map(this::getProduct).filter(Objects::nonNull).collect(Collectors.toSet());
+	}
 }
