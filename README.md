@@ -47,3 +47,9 @@ The folder `lib/` is then not needed, but the build only works while the server 
 ## Licence
 
 The plugin is licensed under the [Mozilla Public License 2.0](LICENSE), like TraVarT. The PPR-DSL library in `lib/` is licensed under the [Apache License 2.0](lib/at/sqi/ppr/LICENSE). Both licences are also in the jar of the plugin.
+
+## Publications
+
+1. **The first transformation of the PPR-DSL:** K. Feichtinger, K. Meixner, R. Rabiser, S. Biffl: [Variability Transformation from Industrial Engineering Artifacts: An Example in the Cyber-Physical Production Systems Domain](https://doi.org/10.1145/3382026.3425770), SPLC 2020
+2. **Products, processes and resources together:** K. Meixner, K. Feichtinger, H. S. Fadhlillah, S. Greiner, H. Marcher, R. Rabiser, S. Biffl: [Variability Modeling of Products, Processes, and Resources in Cyber-Physical Production Systems Engineering](https://doi.org/10.1016/j.jss.2024.112007), Journal of Systems and Software, 2024
+3. **The case studies of the tests:** K. Meixner, K. Feichtinger, R. Rabiser, S. Biffl: [A Reusable Set of Real-World Product Line Case Studies for Comparing Variability Models in Research and Practice](https://doi.org/10.1145/3461002.3473946), SPLC 2021
