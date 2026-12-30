@@ -46,7 +46,8 @@ class CaseStudiesTest {
 	}
 
 	private FeatureModel transform(String name) throws Exception {
-		return plugin.getTransformer().transform(read(name), name);
+		// The command line uses the name of the file
+		return plugin.getTransformer().transform(read(name), name + ".dsl");
 	}
 
 	/** Collects the parts that a product needs itself, or because of what it implements. */

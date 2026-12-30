@@ -30,8 +30,6 @@ import de.vill.model.Group.GroupType;
  */
 class ProductTransformer extends ElementTransformer {
 
-	private static final String PRODUCT_ROOT = "product";
-
 	private final ProductParts parts;
 
 	ProductTransformer(final FeatureModel model, final AssemblySequence assemblySequence) {
@@ -39,7 +37,7 @@ class ProductTransformer extends ElementTransformer {
 	}
 
 	private ProductTransformer(final FeatureModel model, final ProductParts parts) {
-		super(model, PRODUCT_ROOT, parts.getParts().stream().map(PprElement::new).toList());
+		super(model, DefaultPprDslTransformationProperties.PRODUCT_ROOT, parts.getParts().stream().map(PprElement::new).toList());
 		this.parts = parts;
 	}
 

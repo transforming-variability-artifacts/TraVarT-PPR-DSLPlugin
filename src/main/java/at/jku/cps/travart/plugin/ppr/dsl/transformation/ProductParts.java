@@ -48,30 +48,37 @@ class ProductParts {
 
 	private void addNeededParts(final Product part) {
 		Stream.of(part.getImplementedProducts(), part.getChildren(), part.getRequires()).flatMap(List::stream)
-				.filter(needed -> parts.putIfAbsent(needed.getId(), needed) == null).forEach(needed -> {
-					LOGGER.warn("{} is not marked as a partial product, but {} needs it. It becomes a feature",
-							needed.getId(), part.getId());
-					addNeededParts(needed);
-				});
+				.filter(needed -> parts.putIfAbsent(needed.getId(), needed) == null).forEach(this::addNeededParts);
+	}
+
+	void warnAboutMissingAttributes() {
+		parts.values().stream().map(PprElement::new).filter(part -> !part.isPartial())
+				.forEach(part -> LOGGER.warn(
+						"{} is not marked as a partial product, but another part needs it. It becomes a feature", part.id()));
 	}
 
 	Collection<Product> getParts() {
 		return parts.values();
 	}
 
-	/**
-	 * Returns the parts that every product has. An abstract product describes them,
-	 * if all other products implement it.
-	 */
+	/** Returns the parts that every product has. */
 	List<Product> getCommonParts() {
+		return getCommonProducts().stream().flatMap(common -> common.getRequires().stream())
+				.filter(part -> parts.containsKey(part.getId())).distinct().toList();
+	}
+
+	/**
+	 * Returns the abstract products that describe what all complete products have in
+	 * common, because all others implement them.
+	 */
+	List<Product> getCommonProducts() {
 		final List<Product> complete = products.stream().filter(product -> !parts.containsKey(product.getId()))
 				.toList();
 		return complete.stream().filter(Product::isAbstract)
 				.filter(common -> complete.stream()
 						.filter(product -> !product.isAbstract() || !isImplemented(product, complete))
 						.allMatch(product -> product.equals(common) || isImplementedBy(common, product)))
-				.flatMap(common -> common.getRequires().stream()).filter(part -> parts.containsKey(part.getId()))
-				.distinct().toList();
+				.toList();
 	}
 
 	private boolean isImplemented(final Product product, final List<Product> others) {

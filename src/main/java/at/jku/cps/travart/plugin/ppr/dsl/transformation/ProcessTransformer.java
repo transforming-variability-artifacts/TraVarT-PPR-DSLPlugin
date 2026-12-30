@@ -30,23 +30,21 @@ import de.vill.model.FeatureModel;
  */
 class ProcessTransformer extends ElementTransformer {
 
-	private static final String PROCESS_ROOT = "process";
-	private static final String VISIBILITY_CONDITION = "visibility";
 	private static final String AND = " &&  ";
 
 	private final AssemblySequence assemblySequence;
 
 	ProcessTransformer(final FeatureModel model, final AssemblySequence assemblySequence) {
-		super(model, PROCESS_ROOT, assemblySequence.getProcesses().values().stream().map(PprElement::new).toList());
+		super(model, DefaultPprDslTransformationProperties.PROCESS_ROOT, assemblySequence.getProcesses().values().stream().map(PprElement::new).toList());
 		this.assemblySequence = assemblySequence;
 	}
 
 	@Override
 	protected void addAttributes(final Feature feature, final PprElement element) {
 		if (element.isAbstract()) {
-			TraVarTUtils.addAttribute(feature, VISIBILITY_CONDITION, false);
+			TraVarTUtils.addAttribute(feature, DefaultPprDslTransformationProperties.VISIBILITY, false);
 		} else {
-			TraVarTUtils.addAttribute(feature, VISIBILITY_CONDITION, visibilityOf(element));
+			TraVarTUtils.addAttribute(feature, DefaultPprDslTransformationProperties.VISIBILITY, visibilityOf(element));
 		}
 	}
 

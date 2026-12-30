@@ -23,6 +23,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
+import de.vill.model.Feature;
+import de.vill.model.Group;
 import de.vill.model.constraint.AndConstraint;
 import de.vill.model.constraint.Constraint;
 import de.vill.model.constraint.ImplicationConstraint;
@@ -32,37 +34,95 @@ import de.vill.model.constraint.OrConstraint;
 /**
  * Describes with constraints that a group needs a minimum and a maximum number
  * of features, for example <code>[1..2]</code>.
- *
- * @param parent  the feature above the group
- * @param members the features of the group
- * @param lower   the minimum
- * @param upper   the maximum
  */
-record GroupCardinality(String parent, List<String> members, int lower, int upper) {
+class GroupCardinality {
 
 	private static final Logger LOGGER = LogManager.getLogger();
 
 	/** The bound of a large group can need very many constraints. */
 	private static final int MAX_CONSTRAINTS = 4000;
 
+	private final String parent;
+	private final List<String> members;
+	private final int lower;
+	private final int upper;
+
+	/**
+	 * @param parent the feature above the group, or null if it is always selected
+	 * @param group  a group of any type
+	 */
+	GroupCardinality(final String parent, final Group group) {
+		this.parent = parent;
+		members = group.getFeatures().stream().map(Feature::getFeatureName).toList();
+		lower = lowerOf(group);
+		upper = upperOf(group);
+	}
+
+	private int lowerOf(final Group group) {
+		if (group.getFeatures().isEmpty()) {
+			return 0;
+		}
+		return switch (group.GROUPTYPE) {
+			case OPTIONAL -> 0;
+			case MANDATORY -> group.getFeatures().size();
+			case OR, ALTERNATIVE -> 1;
+			case GROUP_CARDINALITY -> group.getCardinality().lower;
+		};
+	}
+
+	private int upperOf(final Group group) {
+		final int size = group.getFeatures().size();
+		return switch (group.GROUPTYPE) {
+			case ALTERNATIVE -> 1;
+			case GROUP_CARDINALITY -> Math.min(group.getCardinality().upper, size);
+			default -> size;
+		};
+	}
+
+	/** Returns how many features the group needs at least. */
+	int getLower() {
+		return lower;
+	}
+
+	/** Returns how many features the group can have. */
+	int getUpper() {
+		return upper;
+	}
+
 	List<Constraint> toConstraints() {
+		if (members.isEmpty()) {
+			return List.of();
+		}
 		if (lower > members.size() || lower > upper) {
 			// The group can never be valid, so the feature above it cannot be selected
-			return List.of(new NotConstraint(TraVarTUtils.createLiteral(parent)));
+			final Constraint above = TraVarTUtils.createLiteral(parent == null ? members.get(0) : parent);
+			return parent == null ? List.of(above, new NotConstraint(above)) : List.of(new NotConstraint(above));
 		}
 		final List<Constraint> constraints = new ArrayList<>();
 		// At least 2 of 3: one of every two features
 		final int neededIn = members.size() - lower + 1;
 		if (lower > 0 && isPossible(neededIn)) {
-			subsets(members, neededIn).forEach(part -> constraints.add(
-					new ImplicationConstraint(TraVarTUtils.createLiteral(parent), new OrConstraint(literals(part)))));
+			subsets(members, neededIn).forEach(part -> constraints.add(needsOne(part)));
 		}
 		// At most 2 of 4: never three features together
 		if (upper < members.size() && isPossible(upper + 1)) {
-			subsets(members, upper + 1)
-					.forEach(part -> constraints.add(new NotConstraint(new AndConstraint(literals(part)))));
+			subsets(members, upper + 1).forEach(part -> constraints.add(excludesEachOther(part)));
 		}
 		return constraints;
+	}
+
+	private Constraint needsOne(final List<String> part) {
+		final Constraint one = part.size() == 1 ? TraVarTUtils.createLiteral(part.get(0)) : new OrConstraint(literals(part));
+		return parent == null ? one : new ImplicationConstraint(TraVarTUtils.createLiteral(parent), one);
+	}
+
+	private Constraint excludesEachOther(final List<String> part) {
+		return switch (part.size()) {
+			case 1 -> new NotConstraint(TraVarTUtils.createLiteral(part.get(0)));
+			case 2 -> new ImplicationConstraint(TraVarTUtils.createLiteral(part.get(0)),
+					new NotConstraint(TraVarTUtils.createLiteral(part.get(1))));
+			default -> new NotConstraint(new AndConstraint(literals(part)));
+		};
 	}
 
 	private Constraint[] literals(final List<String> names) {
@@ -73,6 +133,10 @@ record GroupCardinality(String parent, List<String> members, int lower, int uppe
 		long number = 1;
 		for (int i = 1; i <= Math.min(selected, members.size() - selected) && number <= MAX_CONSTRAINTS; i++) {
 			number = number * (members.size() - i + 1) / i;
+		}
+		if (selected <= 2) {
+			// Not more than for a group of the type alternative
+			return true;
 		}
 		if (number > MAX_CONSTRAINTS) {
 			LOGGER.warn(

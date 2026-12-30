@@ -36,25 +36,33 @@ import de.vill.model.FeatureModel;
 public class PprDslToFeatureModelTransformer {
 
 	private static final Logger LOGGER = LogManager.getLogger();
-	private static final String RESOURCE_ROOT = "resource";
 
 	private final CoreModelFactory factory = CoreModelFactory.getInstance();
 
 	public FeatureModel transform(final AssemblySequence asq, final String modelName)
 			throws NotSupportedVariabilityTypeException {
+		final FeatureModel fm = createModel(asq, modelName);
+		new ProductParts(asq).warnAboutMissingAttributes();
+		optimize(fm);
+		return fm;
+	}
+
+	/** Creates the model as the rules describe it. */
+	FeatureModel createModel(final AssemblySequence asq, final String modelName)
+			throws NotSupportedVariabilityTypeException {
 		final FeatureModel fm = factory.create();
-		final Feature root = factory.createFeature(modelName);
+		// The command line uses the name of the file, but names in UVL have no dots
+		final Feature root = factory.createFeature(modelName.replace('.', '_'));
 		TraVarTUtils.addFeature(fm, root);
 		TraVarTUtils.setAbstract(root, true);
 		TraVarTUtils.setRoot(fm, root);
 		TraVarTUtils.setExtendedFeatureModel(fm, true);
 		new ProductTransformer(fm, asq).transform();
-		new ElementTransformer(fm, RESOURCE_ROOT, asq.getResources().values().stream().map(PprElement::new).toList())
+		new ElementTransformer(fm, DefaultPprDslTransformationProperties.RESOURCE_ROOT, asq.getResources().values().stream().map(PprElement::new).toList())
 				.transform();
 		new ProcessTransformer(fm, asq).transform();
 		createGlobalConstraints(fm, asq);
 		removeEmptyGroups(root);
-		optimize(fm);
 		return fm;
 	}
 

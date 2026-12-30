@@ -1,6 +1,6 @@
 # UVL to PPR-DSL
 
-Every feature of the UVL model becomes a product of the PPR-DSL model that is a part (`partialProduct: "true"`). These are the rules of the strategy `ONE_WAY`. The strategy `ROUNDTRIP` is not finished yet.
+Every feature of the UVL model becomes a product of the PPR-DSL model that is a part (`partialProduct: "true"`). These are the rules of the strategy `ONE_WAY`. For a model that was written in UVL, `ROUNDTRIP` uses the same rules, but its metadata is not finished yet. A model that was written in the PPR-DSL is [restored](PprDslToUVL.md#the-way-back).
 
 The PPR-DSL model has the same configurations as the UVL model, except for the points in [Not Working](#not-working).
 

@@ -4,7 +4,9 @@ The UVL model has one abstract feature for each of the three parts of a PPR-DSL 
 
 Other information, such as costs and the order of processes, is not part of the UVL model. The PPR-DSL does not say how many instances of a resource are possible, so this is not in the UVL model either.
 
-These are the rules of the strategy `ONE_WAY`. The strategy `ROUNDTRIP` is not finished yet.
+The root is the name of the file. UVL does not allow dots in names, so `truck.dsl` becomes `truck_dsl`. A UVL file with an element that has a dot in its unique name cannot be read.
+
+Both strategies use the same rules. `ROUNDTRIP` also stores [metadata](#metadata), and it does not optimize the model.
 
 ## Products
 
@@ -35,4 +37,51 @@ The tests compare the products with the published models of the [case studies](.
 2. A complete product is replaced by the parts that it requires. For example, `Truck1 implies InstallTank` becomes `Tank => InstallTank`.
 3. If a definition cannot be read, or uses an unknown element, the transformation stops with an error.
 
-At the end, constraints and features that are not needed are removed. If the constraints of an element contradict each other, it can never be used. Then it is not in the UVL model, and there is a warning, see [Optimizing Models](https://github.com/transforming-variability-artifacts/TraVarT/blob/main/docs/Optimizer.md).
+With `ONE_WAY`, constraints and features that are not needed are removed at the end. If the constraints of an element contradict each other, it can never be used. Then it is not in the UVL model, and there is a warning, see [Optimizing Models](https://github.com/transforming-variability-artifacts/TraVarT/blob/main/docs/Optimizer.md).
+
+With `ROUNDTRIP`, nothing is removed. The model has the same configurations, but every element has its feature, also the ones that can never be used.
+
+## Metadata
+
+Only with `ROUNDTRIP`. Then the model can be transformed back, and the original comes back completely, also costs, inputs, outputs and complete products.
+
+The attribute `pprDsl` stores what is written in the PPR-DSL:
+
+|At|Content|
+|---|-------|
+|the feature of an element|the element|
+|the root|everything that is not a feature, with a number for the order: the definitions of the attributes (`attribute1`), the complete products (`product2`) and the constraints (`constraint3`)|
+
+For example:
+
+```
+features
+    truck_dsl {pprDsl {product1 'Product "Truck1": { name: "Truck1", requires: ["Tank"] }'}, abstract true}
+        mandatory
+            product {abstract true}
+                optional
+                    Tank {pprDsl 'Product "Tank": { name: "Tank 1", partialProduct: "true" }'}
+```
+
+UVL has no single quotes in texts, so `'` is stored as `&apos;`, and `&` as `&amp;`. An element that is used in the PPR-DSL model, but not defined there, has no properties: `Product "X": {}`.
+
+## The Way Back
+
+`ROUNDTRIP` from UVL to PPR-DSL reads the metadata. **If the UVL model was not changed, the PPR-DSL model is the original one.** Only the order of the elements can be different, and comments are lost.
+
+**If the UVL model was changed, it decides:** the new PPR-DSL model has the same configurations as the changed UVL model. The rest stays as it was.
+
+|Change in the UVL model|PPR-DSL model|
+|-----------------------|-------------|
+|New feature|a new product, process or resource, like the features above it. A new product is a part|
+|Deleted feature|the element and all relations to it are removed, also in the complete products and outputs|
+|Renamed feature|the element keeps its properties. The other elements only keep the relations that UVL knows, so not in complete products and outputs|
+|Moved feature|it implements the feature above it, and no longer the one before|
+|Deleted constraint, `A => B`|`A` no longer requires or implements `B`, or no longer has it as an input or resource|
+|New constraint, changed group|like in [UVL to PPR-DSL](UVLToPprDsl.md#constraints). Between a process and a product or a resource, it becomes a `Constraint`, not an input|
+|Part that is not mandatory any more|the abstract product of all complete products no longer requires it|
+|Attribute, `deltaFile 'x'`|the element gets the new value. To change other properties, change the text in `pprDsl`|
+
+The complete products are not checked. After a change, one of them can be a configuration that is not valid any more. The attribute `visibility` is ignored, because it is created again.
+
+If the metadata cannot be read, the transformation stops with an error. `ONE_WAY` ignores the metadata, and transforms the UVL model like any other.
