@@ -14,7 +14,6 @@
 package at.jku.cps.travart.plugin.ppr.dsl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -23,8 +22,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.jku.cps.travart.core.factory.impl.CoreModelFactory;
+import at.sqi.ppr.model.AssemblySequence;
 import de.vill.model.FeatureModel;
 
 /** What the plugin tells TraVarT about itself. */
@@ -49,9 +48,10 @@ class PPRDSLIPluginImplTest {
 	}
 
 	@Test
-	void oneWayFromUvlIsNotSupportedYet() {
+	void bothDirectionsWork() throws Exception {
 		FeatureModel model = CoreModelFactory.getInstance().create();
 		model.setRootFeature(CoreModelFactory.getInstance().createFeature("Car"));
-		assertThrows(NotSupportedVariabilityTypeException.class, () -> plugin.getTransformer().transform(model, "Car"));
+		AssemblySequence asq = plugin.getTransformer().transform(model, "Car");
+		assertTrue(plugin.getTransformer().transform(asq, "Model").getFeatureMap().containsKey("Car"));
 	}
 }

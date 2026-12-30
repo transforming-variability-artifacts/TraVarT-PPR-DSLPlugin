@@ -10,7 +10,7 @@ The plugin is being updated to the current version of [TraVarT](https://github.c
 |----|-----|
 |Reading PPR-DSL files|works, tested with six [case studies](src/test/resources/cpps-var-case-studies)|
 |PPR-DSL to UVL|`ONE_WAY`: works, see [the rules](docs/PprDslToUVL.md). `ROUNDTRIP`: not finished|
-|UVL to PPR-DSL|not finished, `ONE_WAY` stops with an error|
+|UVL to PPR-DSL|`ONE_WAY`: works, see [the rules](docs/UVLToPprDsl.md). `ROUNDTRIP`: not finished|
 |Writing PPR-DSL files|works, tested with the same files: after writing and reading, they are the same|
 
 A product that is only used, but not defined in the file, is added to the model by the PPR-DSL library.
@@ -24,6 +24,7 @@ The rules are based on the [papers](#publications), but differ in these points:
 |Result|separate models for products, processes and resources: feature models, or a decision model for the processes, and constraints between them|one UVL model with all three|
 |Products and processes|the constraints between the models can also link a product to its process, `Pipe2 => InsertPipe2`|only a process requires its input products, `InsertPipe2 => Pipe2`, because this is what `inputs` in the PPR-DSL says. So a product can be selected without its processes. The other direction would force all processes of a product, even if one is enough|
 |Visibility of a process|hides the process in the configurator until its products and processes are selected|an attribute, and constraints with the same meaning|
+|UVL to PPR-DSL|valid configurations are searched, and each one is written as a complete product|one abstract complete product with everything that is always needed. The parts and constraints describe the configurations, see [the reasons](docs/UVLToPprDsl.md#the-complete-product)|
 |Abstract elements|not always with an implementation|always with at least one implementation, see [the comparison](docs/PprDslToUVL.md#compared-to-the-published-models)|
 
 ## Build

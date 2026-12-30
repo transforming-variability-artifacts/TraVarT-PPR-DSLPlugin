@@ -16,365 +16,224 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.ATTRIBUTE_DEFAULT_VALUE_KEY_PRAEFIX;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.ATTRIBUTE_DESCRIPTION_KEY_PRAEFIX;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.ATTRIBUTE_ID_KEY_PRAEFIX;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.ATTRIBUTE_TYPE_KEY_PRAEFIX;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.ATTRIBUTE_UNIT_KEY_PRAEFIX;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.ATTRIBUTE_VALUE_KEY_PRAEFIX;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.CHILDREN_PRODUCTS_LIST_NAME_NR_;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.CHILDREN_PRODUCTS_LIST_SIZE;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.IMPLEMENTED_PRODUCTS_LIST_NAME_NR_;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.IMPLEMENTED_PRODUCTS_LIST_SIZE;
-import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.NAME_ATTRIBUTE_KEY;
 import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_ATTRIBUTE;
 import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_DEFAULT_VALUE;
 import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_DESCRIPTION;
 import static at.jku.cps.travart.plugin.ppr.dsl.transformation.DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_TYPE;
 
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.Optional;
 
-import org.logicng.formulas.FormulaFactory;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
-import at.jku.cps.travart.core.common.IConfigurable;
-import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
-import at.jku.cps.travart.plugin.ppr.dsl.exception.NotSupportedConstraintType;
-import at.jku.cps.travart.plugin.ppr.dsl.parser.ConstraintDefinitionParser;
-import at.sqi.ppr.dsl.reader.constants.DslConstants;
+import at.jku.cps.travart.core.helpers.UVLTexts;
+import at.jku.cps.travart.plugin.ppr.dsl.parser.ConstraintDefinitionWriter;
 import at.sqi.ppr.model.AssemblySequence;
 import at.sqi.ppr.model.NamedObject;
-import at.sqi.ppr.model.constraint.Constraint;
 import at.sqi.ppr.model.product.Product;
-import de.vill.model.Attribute;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
+import de.vill.model.FeatureType;
 import de.vill.model.Group;
-import de.vill.model.constraint.AndConstraint;
+import de.vill.model.Group.GroupType;
+import de.vill.model.constraint.Constraint;
 import de.vill.model.constraint.ImplicationConstraint;
 import de.vill.model.constraint.LiteralConstraint;
 import de.vill.model.constraint.NotConstraint;
 import de.vill.model.constraint.OrConstraint;
+import de.vill.model.constraint.ParenthesisConstraint;
 
+/**
+ * Every feature becomes a part. One abstract complete product requires the parts
+ * that are in every configuration. The rules are described in
+ * <code>docs/UVLToPprDsl.md</code>.
+ */
 public class FeatureModelToPprDslTransformer {
-	private AssemblySequence asq;
-	private Set<Map<IConfigurable, Boolean>> samples;
 
-	public AssemblySequence transform(final FeatureModel model)
-			throws NotSupportedVariabilityTypeException, ReflectiveOperationException {
-		try {
-			asq = new AssemblySequence();
-			convertFeature(model.getRootFeature());
-			restoreAttributes(model.getRootFeature());
-			restoreAttributesFromFeatureTree(model.getRootFeature());
-			convertConstraints(model.getConstraints());
-			deriveProductsFromSamples(model);
-			return asq;
-		} catch (final NotSupportedConstraintType e) {
-			throw new NotSupportedVariabilityTypeException(e);
-		}
+	private static final Logger LOGGER = LogManager.getLogger();
+	private static final String COMPLETE_PRODUCT = "_product";
+
+	private final AssemblySequence asq = new AssemblySequence();
+	private final List<Constraint> groupConstraints = new ArrayList<>();
+	private int notAbstract = 0;
+	private int lostTypes = 0;
+	private int lostCardinalities = 0;
+
+	public AssemblySequence transform(final FeatureModel model) {
+		final Feature root = model.getRootFeature();
+		definePartialProduct();
+		createProducts(root);
+		new ProductAttributes(asq).add(root);
+		addCompleteProduct(root);
+		final ConstraintDefinitionWriter writer = new ConstraintDefinitionWriter(asq.getProducts().keySet());
+		groupConstraints.forEach(constraint -> addConstraint(constraint, writer));
+		model.getConstraints().forEach(constraint -> addConstraint(constraint, writer));
+		warnAboutLostElements();
+		return asq;
 	}
 
-	private void convertFeature(final Feature feature) throws NotSupportedVariabilityTypeException {
-		final Product product = new Product();
-		product.setId(feature.getFeatureName());
-		product.setName(restoreNameFromProperties(feature, product));
-		product.setAbstract(TraVarTUtils.isAbstract(feature));
-		restoreAttributesFromProperties(feature, product);
-		addPartialProductAttribute(product);
-		addProduct(product);
-
-		for (final Feature child : TraVarTUtils.getChildren(feature)) {
-			convertFeature(child);
-		}
+	private void definePartialProduct() {
+		final NamedObject attribute = new NamedObject();
+		attribute.setName(PARTIAL_PRODUCT_ATTRIBUTE);
+		attribute.setDescription(PARTIAL_PRODUCT_DESCRIPTION);
+		attribute.setDefaultValue(PARTIAL_PRODUCT_DEFAULT_VALUE);
+		attribute.setType(PARTIAL_PRODUCT_TYPE);
+		attribute.setEntityType(ProductAttributes.PRODUCT);
+		asq.getDefinedAttributes().put(PARTIAL_PRODUCT_ATTRIBUTE, attribute);
+		asq.getProductAttributes().put(PARTIAL_PRODUCT_ATTRIBUTE, attribute);
 	}
 
-	private void addPartialProductAttribute(final Product product) {
-		if (!new PprElement(product).isPartial()) {
-			NamedObject attribute = asq.getDefinedAttributes().get(PARTIAL_PRODUCT_ATTRIBUTE);
-			if (attribute == null) {
-				attribute = asq.getProductAttributes().get(PARTIAL_PRODUCT_ATTRIBUTE);
-			}
-			if (attribute == null) {
-				attribute = new NamedObject();
-				attribute.setName(PARTIAL_PRODUCT_ATTRIBUTE);
-				attribute.setType(PARTIAL_PRODUCT_TYPE);
-				attribute.setDescription(PARTIAL_PRODUCT_DESCRIPTION);
-				attribute.setDefaultValue(PARTIAL_PRODUCT_DEFAULT_VALUE);
-				asq.getDefinedAttributes().put(PARTIAL_PRODUCT_ATTRIBUTE, attribute);
-				asq.getProductAttributes().put(PARTIAL_PRODUCT_ATTRIBUTE, attribute);
-			}
-			attribute.setValue("true");
-			product.getAttributes().put(PARTIAL_PRODUCT_ATTRIBUTE, attribute);
-		}
-	}
-
-	private void restoreAttributes(final Feature feature) {
-		final Product product = getProduct(feature.getFeatureName());
-		assert product != null;
-		restoreChildrenListOfProducts(feature, product);
-		restoreImplementsListOfProducts(feature, product);
-		for (final Feature child : TraVarTUtils.getChildren(feature)) {
-			restoreAttributes(child);
-		}
-	}
-
-	@SuppressWarnings("rawtypes")
-	private String restoreNameFromProperties(final Feature feature, final Product product) {
-		final Attribute nameAttribute = feature.getAttributes().get(NAME_ATTRIBUTE_KEY);
-		if (nameAttribute == null) {
-			return product.getId();
-		}
-
-		return nameAttribute.getValue().toString();
-	}
-
-	private void restoreAttributesFromProperties(final Feature feature, final Product product) {
-		final List<String> attributeNames = feature.getAttributes().keySet().stream()
-				.filter(entry -> entry.startsWith(ATTRIBUTE_ID_KEY_PRAEFIX))
-				.map(entry -> entry.substring(ATTRIBUTE_ID_KEY_PRAEFIX.length())).collect(Collectors.toList());
-
-		for (final String attributeName : attributeNames) {
-			final NamedObject attribute = new NamedObject();
-			attribute.setName(attributeName);
-
-			attribute.setEntityType(DslConstants.ATTRIBUTE_ENTITY);
-
-			final Object descriptionObj = TraVarTUtils.getAttributeValue(feature,
-					ATTRIBUTE_DESCRIPTION_KEY_PRAEFIX + attributeName);
-			if (descriptionObj != null) {
-				attribute.setDescription(descriptionObj.toString());
-			}
-
-			final Object unitObj = TraVarTUtils.getAttributeValue(feature, ATTRIBUTE_UNIT_KEY_PRAEFIX + attributeName);
-			if (unitObj != null) {
-				attribute.setDescription(descriptionObj.toString());
-			}
-
-			final Object typeObj = TraVarTUtils.getAttributeValue(feature, ATTRIBUTE_TYPE_KEY_PRAEFIX + attributeName);
-			if (typeObj != null) {
-				attribute.setType(typeObj.toString());
-
-				switch (typeObj.toString().toLowerCase()) {
-				case "number":
-					final Double defaultValue = Double.parseDouble(
-							TraVarTUtils.getAttributeValue(feature, ATTRIBUTE_DEFAULT_VALUE_KEY_PRAEFIX + attributeName)
-									.toString());
-					attribute.setDefaultValue(defaultValue);
-					final Object valueObj = TraVarTUtils.getAttributeValue(feature,
-							ATTRIBUTE_VALUE_KEY_PRAEFIX + attribute.getName());
-					if (valueObj != null) {
-						final Double value = Double.parseDouble(valueObj.toString());
-						attribute.setValue(value);
-					}
-					break;
-				case "string":
-					attribute.setDefaultValue(
-							TraVarTUtils.getAttributeValue(feature, ATTRIBUTE_DEFAULT_VALUE_KEY_PRAEFIX + attributeName)
-									.toString());
-					attribute.setValue(
-							TraVarTUtils.getAttributeValue(feature, ATTRIBUTE_VALUE_KEY_PRAEFIX + attribute.getName()));
-					break;
-				}
-			}
-			product.getAttributes().put(attributeName, attribute);
-			asq.getDefinedAttributes().put(attributeName, attribute);
-			asq.getProductAttributes().put(attributeName, attribute);
-		}
-	}
-
-	private void restoreAttributesFromFeatureTree(final Feature feature) {
-		// if parent feature is a product, it is an implements relation
-		if (feature.getParentFeature() != null && TraVarTUtils.isAbstract(feature.getParentFeature())) {
-			final Product parentProduct = getProduct(feature.getParentFeature().getFeatureName());
-			final Product childProduct = getProduct(feature.getFeatureName());
-			if (!childProduct.getImplementedProducts().contains(parentProduct)) {
-				childProduct.getImplementedProducts().add(parentProduct);
-			}
-		}
-		final Set<Feature> children = TraVarTUtils.getChildren(feature);
-		// if it is an alternative group the excludes constraints have to be derived
-		if (TraVarTUtils.checkGroupType(feature, Group.GroupType.ALTERNATIVE)) {
-			for (final Feature childFeature : children) {
-				final Set<Feature> remChildren = new HashSet<>(children);
-				remChildren.remove(childFeature);
-				final Product childProduct = getProduct(childFeature.getFeatureName());
-				for (final Feature other : remChildren) {
-					final Product otherProduct = getProduct(other.getFeatureName());
-					childProduct.getExcludes().add(otherProduct);
-				}
-			}
-		}
-
-		for (final Feature child : children) {
-			restoreAttributesFromFeatureTree(child);
-		}
-	}
-
-	private void restoreImplementsListOfProducts(final Feature feature, final Product product) {
-		final Object sizeObj = TraVarTUtils.getAttributeValue(feature, IMPLEMENTED_PRODUCTS_LIST_SIZE);
-		if (sizeObj != null) {
-			final int size = Integer.parseInt(sizeObj.toString());
-			for (int i = 0; i < size; i++) {
-				final String productName = TraVarTUtils
-						.getAttributeValue(feature, IMPLEMENTED_PRODUCTS_LIST_NAME_NR_ + i).toString();
-				final Product implementedProduct = getProduct(productName);
-				assert implementedProduct != null;
-				product.getImplementedProducts().add(implementedProduct);
-			}
-
-		}
-	}
-
-	private void restoreChildrenListOfProducts(final Feature feature, final Product product) {
-		final Object sizeObj = TraVarTUtils.getAttributeValue(feature, CHILDREN_PRODUCTS_LIST_SIZE);
-		if (sizeObj != null) {
-			final int size = Integer.parseInt(sizeObj.toString());
-			for (int i = 0; i < size; i++) {
-				final String productName = TraVarTUtils.getAttributeValue(feature, CHILDREN_PRODUCTS_LIST_NAME_NR_ + i)
-						.toString();
-				final Product childrenProduct = getProduct(productName);
-				assert childrenProduct != null;
-				product.getChildren().add(childrenProduct);
-			}
-
-		}
-	}
-
-	private void convertConstraints(final List<de.vill.model.constraint.Constraint> constraints)
-			throws NotSupportedConstraintType, ReflectiveOperationException {
-		long constrNumber = 0;
-		for (final de.vill.model.constraint.Constraint constraint : constraints) {
-			final de.vill.model.constraint.Constraint cnf = TraVarTUtils.buildConstraintFromFormula(
-					TraVarTUtils.buildFormulaFromConstraint(constraint, new FormulaFactory()).cnf());
-			if (TraVarTUtils.isRequires(cnf) || TraVarTUtils.isExcludes(cnf)) {
-				final Product left = getProduct(TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getLeftConstraint(cnf)));
-				final Product right = getProduct(TraVarTUtils.getLiteralName((LiteralConstraint) TraVarTUtils.getRightConstraint(cnf)));
-				if (left != null && right != null && !left.getRequires().contains(right)) {
-					if (TraVarTUtils.isRequires(cnf)) {
-						left.getRequires().add(right);
-					} else {
-						left.getExcludes().add(right);
-					}
-				}
-			} else {
-				// TODO: check
-				final List<Product> products = constraint.getConstraintSubParts().stream()
-						.map(f -> getProduct(f.toString())).collect(Collectors.toList());
-				final String defintion = toConstraintDefintion(products, constraint);
-				constrNumber++;
-				final Constraint pprConstraint = new Constraint(String.format("Constraint%s", constrNumber), defintion);
-				asq.getGlobalConstraints().add(pprConstraint);
-			}
-		}
-	}
-
-	private String toConstraintDefintion(final List<Product> products,
-			final de.vill.model.constraint.Constraint constraint)
-			throws NotSupportedConstraintType, ReflectiveOperationException {
-		final StringBuilder builder = new StringBuilder();
-		for (final Product product : products) {
-			builder.append(product.getId());
-			builder.append(ConstraintDefinitionParser.DELIMITER);
-		}
-		builder.deleteCharAt(builder.lastIndexOf(ConstraintDefinitionParser.DELIMITER));
-		builder.append(" ");
-		builder.append(ConstraintDefinitionParser.DEFINITION_ARROW);
-		builder.append(" ");
-		toNodeString(builder, constraint);
-		return builder.toString();
-	}
-
-	private void toNodeString(final StringBuilder builder, final de.vill.model.constraint.Constraint constraint)
-			throws NotSupportedConstraintType, ReflectiveOperationException {
-		// todo: check max depth function
-		if (TraVarTUtils.getMaxDepth(constraint) == 1) {
-			builder.append(constraint);
-		} else if (constraint instanceof ImplicationConstraint || constraint instanceof AndConstraint
-				|| constraint instanceof OrConstraint) {
-			toNodeString(builder, constraint.getConstraintSubParts().get(0));
-			if (constraint instanceof ImplicationConstraint) {
-				builder.append(" ");
-				builder.append(ConstraintDefinitionParser.IMPLIES);
-			} else if (constraint instanceof AndConstraint) {
-				builder.append(" ");
-				builder.append(ConstraintDefinitionParser.AND);
-			} else { // OrConstraint
-				builder.append(" ");
-				builder.append(ConstraintDefinitionParser.OR);
-			}
-			builder.append(" ");
-			toNodeString(builder, TraVarTUtils.getRightConstraint(constraint));
-		} else if (constraint instanceof NotConstraint) {
-			builder.append(" ");
-			builder.append(ConstraintDefinitionParser.NOT);
-			builder.append(" ");
-			toNodeString(builder, constraint.getConstraintSubParts().get(0));
-		} else {
-			throw new NotSupportedConstraintType(constraint.getClass().toString());
-		}
-	}
-
-	private void deriveProductsFromSamples(final FeatureModel fm) throws NotSupportedVariabilityTypeException {
-		if (samples == null) {
-			throw new NotSupportedVariabilityTypeException(
-					"UVL to PPR-DSL with the strategy ONE_WAY is not supported yet, because it needs configurations of the model");
-		}
-		if (!samples.isEmpty()) {
-			// create abstract base product for samples
-			final String baseProductNameId = fm.getRootFeature().getFeatureName().concat("_products");
-			final Product baseProduct = new Product(baseProductNameId, baseProductNameId);
-			baseProduct.setAbstract(true);
-			// union set of keys is the super type requires field
-			final Set<String> commonNames = TraVarTUtils.getCommonConfigurationNameSet(samples);
-			baseProduct.getRequires().addAll(getProducts(commonNames));
-			addProduct(baseProduct);
-			// Create the set of names
-			// for each configuration create a sub product ("implements") and set requires
-			// with remaining product names
-			// collect all created products for later
-			final Set<Product> implProducts = new HashSet<>();
-			final Set<Product> excludeProducts = new HashSet<>();
-			final Set<Set<String>> fmConfigurations = TraVarTUtils.createConfigurationNameSet(samples);
-			int productNumber = 1;
-			for (final Set<String> config : fmConfigurations) {
-				config.removeAll(commonNames);
-				final String productName = baseProductNameId + String.format("_%s", productNumber);
-				productNumber++;
-				final Product product = new Product(productName, productName);
-				product.getImplementedProducts().add(baseProduct);
-				product.setAbstract(false);
-				product.getRequires().addAll(getProducts(config));
-				addProduct(product);
-				implProducts.add(product);
-				excludeProducts.add(product);
-			}
-			// the created products exclude each other, so we have to iterate again and
-			// add the excludes constraints
-			for (final Product implP : implProducts) {
-				for (final Product excProduct : excludeProducts) {
-					if (!implP.equals(excProduct)) {
-						excProduct.getExcludes().add(implP);
-					}
-				}
-			}
-		}
-	}
-
-	private void addProduct(final Product product) {
+	private Product createProducts(final Feature feature) {
+		final Product product = new Product(feature.getFeatureName(), feature.getFeatureName());
 		asq.getProducts().put(product.getId(), product);
+		final NamedObject partial = new NamedObject(asq.getDefinedAttributes().get(PARTIAL_PRODUCT_ATTRIBUTE));
+		partial.setValue("true");
+		product.getAttributes().put(PARTIAL_PRODUCT_ATTRIBUTE, partial);
+		product.setAbstract(TraVarTUtils.isAbstract(feature) && isAbstractPossible(feature));
+		notAbstract += TraVarTUtils.isAbstract(feature) && !product.isAbstract() ? 1 : 0;
+		lostTypes += feature.getFeatureType() == null || feature.getFeatureType() == FeatureType.BOOL ? 0 : 1;
+		lostCardinalities += feature.getCardinality() == null ? 0 : 1;
+		for (final Group group : feature.getChildren()) {
+			addGroup(product, group);
+		}
+		return product;
 	}
 
-	private Product getProduct(final String id) {
-		return asq.getProducts().get(id);
+	/** An abstract product of the PPR-DSL is never used without an implementation. */
+	private boolean isAbstractPossible(final Feature feature) {
+		return !TraVarTUtils.hasChildren(feature) || feature.getChildren().stream().anyMatch(group -> lower(group) > 0);
 	}
 
-	private Set<Product> getProducts(final Set<String> names) {
-		return names.stream().map(this::getProduct).filter(Objects::nonNull).collect(Collectors.toSet());
+	private void addGroup(final Product parent, final Group group) {
+		final List<Product> children = group.getFeatures().stream().map(this::createProducts).toList();
+		children.forEach(child -> child.getImplementedProducts().add(parent));
+		if (children.isEmpty()) {
+			return;
+		}
+		final int lower = lower(group);
+		final int upper = upper(group);
+		if (lower == children.size() && lower <= upper) {
+			parent.getRequires().addAll(children);
+		} else if (lower <= upper && (upper == 1 || upper == children.size()) && lower <= 1) {
+			if (upper == 1) {
+				children.forEach(child -> children.stream().filter(other -> other != child)
+						.forEach(other -> child.getExcludes().add(other)));
+			}
+			if (lower == 1 && !isOnlyGroupOfAbstract(parent, group)) {
+				groupConstraints.add(new ImplicationConstraint(TraVarTUtils.createLiteral(parent.getId()), new OrConstraint(
+						children.stream().map(child -> TraVarTUtils.createLiteral(child.getId())).toArray(Constraint[]::new))));
+			}
+		} else {
+			groupConstraints.addAll(
+					new GroupCardinality(parent.getId(), children.stream().map(Product::getId).toList(), lower, upper)
+							.toConstraints());
+		}
+	}
+
+	/** Then the parent already needs one of its implementations. */
+	private boolean isOnlyGroupOfAbstract(final Product parent, final Group group) {
+		return parent.isAbstract() && group.getParentFeature().getChildren().stream()
+				.allMatch(other -> other == group || other.getFeatures().isEmpty());
+	}
+
+	private int lower(final Group group) {
+		if (group.getFeatures().isEmpty()) {
+			return 0;
+		}
+		return switch (group.GROUPTYPE) {
+			case OPTIONAL -> 0;
+			case MANDATORY -> group.getFeatures().size();
+			case OR, ALTERNATIVE -> 1;
+			case GROUP_CARDINALITY -> group.getCardinality().lower;
+		};
+	}
+
+	private int upper(final Group group) {
+		final int size = group.getFeatures().size();
+		return switch (group.GROUPTYPE) {
+			case ALTERNATIVE -> 1;
+			case GROUP_CARDINALITY -> Math.min(group.getCardinality().upper, size);
+			default -> size;
+		};
+	}
+
+	private void addCompleteProduct(final Feature root) {
+		String id = root.getFeatureName() + COMPLETE_PRODUCT;
+		while (asq.getProducts().containsKey(id)) {
+			id += COMPLETE_PRODUCT;
+		}
+		final Product complete = new Product(id, id);
+		complete.setAbstract(true);
+		addAlwaysNeeded(root, complete.getRequires());
+		complete.getAttributes().put(PARTIAL_PRODUCT_ATTRIBUTE,
+				new NamedObject(asq.getDefinedAttributes().get(PARTIAL_PRODUCT_ATTRIBUTE)));
+		complete.getAttributes().get(PARTIAL_PRODUCT_ATTRIBUTE).setValue(PARTIAL_PRODUCT_DEFAULT_VALUE);
+		asq.getProducts().put(id, complete);
+	}
+
+	private void addAlwaysNeeded(final Feature feature, final List<Product> needed) {
+		needed.add(asq.getProducts().get(feature.getFeatureName()));
+		feature.getChildren().stream().filter(group -> group.GROUPTYPE == GroupType.MANDATORY)
+				.flatMap(group -> group.getFeatures().stream()).forEach(child -> addAlwaysNeeded(child, needed));
+	}
+
+	private void addConstraint(final Constraint constraint, final ConstraintDefinitionWriter writer) {
+		if (addRequiresOrExcludes(constraint)) {
+			return;
+		}
+		final Optional<String> definition = writer.write(constraint);
+		if (definition.isEmpty()) {
+			LOGGER.warn("The PPR-DSL cannot express {}, the constraint is left out and some wrong configurations are possible",
+					UVLTexts.writeConstraint(constraint));
+			return;
+		}
+		asq.getGlobalConstraints().add(new at.sqi.ppr.model.constraint.Constraint(
+				"C" + (asq.getGlobalConstraints().size() + 1), definition.get()));
+	}
+
+	/** <code>A => B</code> and <code>A => !B</code> are attributes of the product A. */
+	private boolean addRequiresOrExcludes(final Constraint constraint) {
+		if (!(withoutParentheses(constraint) instanceof ImplicationConstraint implication)) {
+			return false;
+		}
+		final Optional<Product> left = findProduct(implication.getLeft());
+		final Constraint right = withoutParentheses(implication.getRight());
+		final boolean isExcludes = right instanceof NotConstraint;
+		final Optional<Product> other = findProduct(right instanceof NotConstraint not ? not.getContent() : right);
+		if (left.isEmpty() || other.isEmpty() || left.equals(other)) {
+			return false;
+		}
+		final List<Product> others = isExcludes ? left.get().getExcludes() : left.get().getRequires();
+		if (!others.contains(other.get())) {
+			others.add(other.get());
+		}
+		return true;
+	}
+
+	private Constraint withoutParentheses(final Constraint constraint) {
+		return constraint instanceof ParenthesisConstraint parenthesis ? withoutParentheses(parenthesis.getContent())
+				: constraint;
+	}
+
+	private Optional<Product> findProduct(final Constraint constraint) {
+		return withoutParentheses(constraint) instanceof LiteralConstraint literal
+				? Optional.ofNullable(asq.getProducts().get(TraVarTUtils.getLiteralName(literal)))
+				: Optional.empty();
+	}
+
+	private void warnAboutLostElements() {
+		if (notAbstract > 0) {
+			LOGGER.warn("{} abstract features can be selected without a feature below them, they are not abstract in the PPR-DSL",
+					notAbstract);
+		}
+		if (lostTypes > 0) {
+			LOGGER.warn("The PPR-DSL has only products that are used or not, the types of {} features are lost", lostTypes);
+		}
+		if (lostCardinalities > 0) {
+			LOGGER.warn("The PPR-DSL has no cardinalities of products, {} of them are lost", lostCardinalities);
+		}
 	}
 }

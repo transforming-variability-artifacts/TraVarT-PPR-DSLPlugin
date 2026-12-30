@@ -65,12 +65,13 @@ public record PprElement(String id, boolean isAbstract, Map<String, NamedObject>
 				attributeValue(DefaultPprDslTransformationProperties.PARTIAL_PRODUCT_ATTRIBUTE).toString());
 	}
 
+	/** Returns whether this element has a value for an attribute. */
 	public boolean hasAttribute(final String name) {
-		return attributes.containsKey(name);
+		return attributes.containsKey(name) && attributes.get(name).getValueObject() != null;
 	}
 
 	/** Returns the value of an attribute that this element has. */
 	public Object attributeValue(final String name) {
-		return attributes.get(name).getValue().getValue();
+		return attributes.get(name).getValueObject();
 	}
 }

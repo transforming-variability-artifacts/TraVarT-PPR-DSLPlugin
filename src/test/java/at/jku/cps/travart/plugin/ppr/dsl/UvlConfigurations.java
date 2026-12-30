@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 
 import org.logicng.datastructures.Assignment;
 import org.logicng.datastructures.Tristate;
+import org.logicng.formulas.CType;
 import org.logicng.formulas.Formula;
 import org.logicng.formulas.FormulaFactory;
 import org.logicng.formulas.Variable;
@@ -62,16 +63,27 @@ class UvlConfigurations {
 					solver.add(factory.amo(children));
 				}
 				case GROUP_CARDINALITY -> {
-					if (group.getCardinality().lower != 0 || group.getCardinality().upper != 1) {
-						throw new IllegalArgumentException("Only [0..1] is supported");
-					}
-					solver.add(factory.amo(children));
+					addCardinality(literal(parent), children, group.getCardinality().lower, group.getCardinality().upper);
 				}
 				default -> {
 					// Nothing to add for optional features
 				}
 			}
 			group.getFeatures().forEach(this::addGroups);
+		}
+	}
+
+	/** Without the parent, no child is selected. So the maximum does not need the parent. */
+	private void addCardinality(Variable parent, List<Variable> children, int lower, int upper) {
+		solver.add(factory.cc(CType.LE, upper, children));
+		// Every group without enough features contains only features that are not selected
+		for (int part = 0; part < 1 << children.size(); part++) {
+			int selection = part;
+			List<Variable> others = children.stream().filter(child -> (selection >> children.indexOf(child) & 1) == 0)
+					.toList();
+			if (Integer.bitCount(part) < lower) {
+				solver.add(factory.implication(parent, factory.or(others)));
+			}
 		}
 	}
 

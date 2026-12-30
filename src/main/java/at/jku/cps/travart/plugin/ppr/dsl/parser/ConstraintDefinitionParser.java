@@ -16,10 +16,13 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.parser;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import at.jku.cps.travart.plugin.ppr.dsl.exception.ParserException;
@@ -49,7 +52,7 @@ public class ConstraintDefinitionParser {
 	public static final String CLOSE_PARENTHESIS = ")";
 
 	private static final String END = "";
-	private static final Pattern SYMBOL = Pattern.compile("[()]|[^\\s()]+");
+	private static final String SYMBOL = "[()]|[^\\s()]+";
 
 	private final FeatureModel fm;
 	private final AssemblySequence asq;
@@ -70,13 +73,21 @@ public class ConstraintDefinitionParser {
 	public Constraint parse(final String definition) throws ParserException {
 		final String formula = definition.substring(
 				definition.contains(DEFINITION_ARROW) ? definition.indexOf(DEFINITION_ARROW) + DEFINITION_ARROW.length() : 0);
-		symbols = SYMBOL.matcher(formula).results().map(MatchResult::group).toList();
+		symbols = createPattern().matcher(formula).results().map(MatchResult::group).toList();
 		index = 0;
 		final Constraint constraint = implies();
 		if (!END.equals(symbol())) {
 			throw new ParserException("\"" + symbol() + "\" is not expected");
 		}
 		return constraint;
+	}
+
+	/** A name can contain spaces and parentheses. Then it is one symbol, not several. */
+	private Pattern createPattern() {
+		final String names = Stream.concat(fm.getFeatureMap().keySet().stream(), asq.getProducts().keySet().stream())
+				.distinct().filter(name -> !name.matches(SYMBOL)).sorted(Comparator.comparing(String::length).reversed())
+				.map(name -> Pattern.quote(name) + "(?=[\\s()]|$)|").collect(Collectors.joining());
+		return Pattern.compile(names + SYMBOL);
 	}
 
 	private Constraint implies() {
