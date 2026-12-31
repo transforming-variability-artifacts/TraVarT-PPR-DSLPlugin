@@ -31,6 +31,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
+import at.jku.cps.travart.plugin.ppr.dsl.UvlConfigurations;
 import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslDeserializer;
 import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslFormat;
 import de.vill.model.Feature;
@@ -93,10 +94,12 @@ class PprDslToFeatureModelTransformerTest {
 
 	@Test
 	void abstractElementNeedsAnImplementation() {
-		// The engines and robots exclude each other. The processes do too, but already because of their products
-		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Engine"));
-		assertEquals(Set.of(GroupType.ALTERNATIVE), groupsBelow("Robot"));
+		assertEquals(Set.of(GroupType.OR), groupsBelow("Robot"));
 		assertEquals(Set.of(GroupType.OR), groupsBelow("Mount"));
+		// Kit also implements the engine, but it is not below it
+		assertEquals(Set.of(GroupType.OPTIONAL), groupsBelow("Engine"));
+		assertTrue(constraints().containsAll(List.of("Engine => (Gas | Electric) | Kit", "RobotB => !(RobotA)")),
+				() -> constraints().toString());
 	}
 
 	@Test
@@ -144,7 +147,7 @@ class PprDslToFeatureModelTransformerTest {
 	}
 
 	@Test
-	void elementWithAContradictionIsRemoved() throws Exception {
+	void elementWithAContradictionStaysButCannotBeUsed() throws Exception {
 		uvl = transform("""
 				Attribute "partialProduct": { description: "", defaultValue: "false", type: "String" }
 				Product "A": { name: "A", partialProduct: "true" }
@@ -152,8 +155,10 @@ class PprDslToFeatureModelTransformerTest {
 				Process "BuildA": { name: "BuildA", inputs: [ { productId: "A" } ] }
 				Process "BuildB": { name: "BuildB", inputs: [ { productId: "B" } ], requires: [ "BuildA" ] }
 				""");
-		assertTrue(uvl.getFeatureMap().containsKey("BuildA"));
-		assertFalse(uvl.getFeatureMap().containsKey("BuildB"));
+		UvlConfigurations configurations = new UvlConfigurations(uvl);
+		assertTrue(configurations.isPossible(List.of("BuildA"), List.of()));
+		assertTrue(uvl.getFeatureMap().containsKey("BuildB"));
+		assertFalse(configurations.isPossible(List.of("BuildB"), List.of()));
 	}
 
 	@Test

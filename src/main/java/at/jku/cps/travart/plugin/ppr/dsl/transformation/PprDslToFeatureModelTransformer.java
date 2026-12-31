@@ -16,16 +16,9 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
-import java.util.Set;
-import java.util.TreeSet;
-
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.jku.cps.travart.core.factory.impl.CoreModelFactory;
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
-import at.jku.cps.travart.core.optimize.DefaultCoreModelOptimizer;
 import at.jku.cps.travart.plugin.ppr.dsl.exception.ParserException;
 import at.jku.cps.travart.plugin.ppr.dsl.parser.ConstraintDefinitionParser;
 import at.sqi.ppr.model.AssemblySequence;
@@ -34,8 +27,6 @@ import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 
 public class PprDslToFeatureModelTransformer {
-
-	private static final Logger LOGGER = LogManager.getLogger();
 
 	private final CoreModelFactory factory = CoreModelFactory.getInstance();
 	private final String prefix;
@@ -53,7 +44,6 @@ public class PprDslToFeatureModelTransformer {
 			throws NotSupportedVariabilityTypeException {
 		final FeatureModel fm = createModel(asq, modelName);
 		new ProductParts(asq).warnAboutMissingAttributes();
-		optimize(fm);
 		return fm;
 	}
 
@@ -73,15 +63,6 @@ public class PprDslToFeatureModelTransformer {
 		createGlobalConstraints(fm, asq);
 		removeEmptyGroups(root);
 		return fm;
-	}
-
-	private void optimize(final FeatureModel fm) {
-		final Set<String> removed = new TreeSet<>(fm.getFeatureMap().keySet());
-		DefaultCoreModelOptimizer.getInstance().optimize(fm);
-		removed.removeAll(fm.getFeatureMap().keySet());
-		if (!removed.isEmpty()) {
-			LOGGER.warn("Not part of the UVL model, because their constraints contradict each other: {}", removed);
-		}
 	}
 
 	private void createGlobalConstraints(final FeatureModel fm, final AssemblySequence asq)

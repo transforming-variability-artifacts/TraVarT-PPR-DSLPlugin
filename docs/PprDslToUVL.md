@@ -6,7 +6,7 @@ Other information, such as costs and the order of processes, is not part of the 
 
 The root is the name of the file. UVL does not allow dots in names, so `truck.dsl` becomes `truck_dsl`. A UVL file with an element that has a dot in its unique name cannot be read.
 
-Both strategies use the same rules. `ROUNDTRIP` also stores [metadata](#metadata), and it does not optimize the model. A PPR-DSL model that comes from UVL is [restored](UVLToPprDsl.md#the-way-back) instead.
+Both strategies use the same rules. `ROUNDTRIP` also stores [metadata](#metadata). A PPR-DSL model that comes from UVL is [restored](UVLToPprDsl.md#the-way-back) instead.
 
 ## Products
 
@@ -16,7 +16,7 @@ Both strategies use the same rules. `ROUNDTRIP` also stores [metadata](#metadata
 
 ## All Elements
 
-1. **`isAbstract`:** The feature is abstract. It describes something that cannot be built itself, so it needs at least one of its implementations: the features below it become an or group, or an alternative group if they exclude each other. If an implementation is not below it (see `implements`), there is a constraint instead, `Gripper => R1 | R2`.
+1. **`isAbstract`:** The feature is abstract. It describes something that cannot be built itself, so it needs at least one of its implementations: the features below it become an or group. If an implementation is not below it (see `implements`), there is a constraint instead, `Gripper => R1 | R2`.
 2. **`implements`:** With one element, the feature is placed below it. With several elements, the feature stays below `product`, `resource` or `process`, and requires all of them.
 3. **`children`:** A part that implements nothing and is a child of exactly one other part is placed below it.
 4. **`requires`** and **`excludes`** become the constraints `A => B` and `A => !B`.
@@ -37,9 +37,9 @@ The tests compare the products with the published models of the [case studies](.
 2. A complete product is replaced by the parts that it requires. For example, `Truck1 implies InstallTank` becomes `Tank => InstallTank`.
 3. If a definition cannot be read, or uses an unknown element, the transformation stops with an error.
 
-With `ONE_WAY`, constraints and features that are not needed are removed at the end. If the constraints of an element contradict each other, it can never be used. Then it is not in the UVL model, and there is a warning, see [Optimizing Models](https://github.com/transforming-variability-artifacts/TraVarT/blob/main/docs/Optimizer.md).
+Every element keeps its feature. If the constraints of an element contradict each other, it is in the UVL model, but it can never be selected.
 
-With `ROUNDTRIP`, nothing is removed. The model has the same configurations, but every element has its feature, also the ones that can never be used.
+Some constraints only repeat what others or the tree say. The transformation does not remove them. If you want a smaller model with the same configurations, use the [optimizer](https://github.com/transforming-variability-artifacts/TraVarT/blob/main/docs/Optimizer.md) of TraVarT afterwards. It also creates alternative groups for elements that exclude each other, and can remove the elements that can never be selected. For example, the case study `truck` has 85 constraints after the transformation, and 9 after the optimizer.
 
 ## Metadata
 

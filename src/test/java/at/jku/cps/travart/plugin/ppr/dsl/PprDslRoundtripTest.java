@@ -140,7 +140,7 @@ class PprDslRoundtripTest {
 	@Test
 	void contradictoryElementsStayInTheModel() throws Exception {
 		String text = CAR + "Process \"Never\": { name: \"Never\", requires: [ \"Paint\" ], excludes: [ \"Paint\" ] }\n";
-		assertFalse(plugin.getTransformer().transform(read(text), "Factory").getFeatureMap().containsKey("Never"));
+		assertTrue(plugin.getTransformer().transform(read(text), "Factory").getFeatureMap().containsKey("Never"));
 		assertEquals(describe(read(text)), describe(toPprDsl(toUvl(text))));
 	}
 

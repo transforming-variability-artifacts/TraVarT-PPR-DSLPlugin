@@ -35,12 +35,12 @@ import de.vill.model.FeatureModel;
 import de.vill.model.Group;
 
 /** Finds the configurations of a UVL model with a SAT solver. */
-class UvlConfigurations {
+public class UvlConfigurations {
 
 	private final FormulaFactory factory = new FormulaFactory();
 	private final MiniSat solver = MiniSat.miniSat(factory);
 
-	UvlConfigurations(FeatureModel model) {
+	public UvlConfigurations(FeatureModel model) {
 		solver.add(literal(model.getRootFeature()));
 		addGroups(model.getRootFeature());
 		model.getConstraints()
@@ -88,7 +88,7 @@ class UvlConfigurations {
 	}
 
 	/** Returns whether there is a configuration with some features, and without others. */
-	boolean isPossible(Collection<String> selected, Collection<String> notSelected) {
+	public boolean isPossible(Collection<String> selected, Collection<String> notSelected) {
 		return solver.sat(Stream.concat(selected.stream().map(factory::variable),
 				notSelected.stream().map(name -> factory.literal(name, false))).toList()) == Tristate.TRUE;
 	}

@@ -24,8 +24,7 @@ import de.vill.model.FeatureModel;
 
 /**
  * Restores a model that was written in UVL. All others are transformed with the
- * rules of the strategy ONE_WAY, and their original elements are stored. Such a
- * model is not optimized, so that every element keeps its feature.
+ * rules of the strategy ONE_WAY, and their original elements are stored.
  */
 public class PprDslToFeatureModelRoundtripTransformer {
 
@@ -35,8 +34,7 @@ public class PprDslToFeatureModelRoundtripTransformer {
 		if (original.isPresent()) {
 			return original.get();
 		}
-		final FeatureModel model = new PprDslToFeatureModelTransformer().createModel(asq, modelName);
-		new ProductParts(asq).warnAboutMissingAttributes();
+		final FeatureModel model = new PprDslToFeatureModelTransformer().transform(asq, modelName);
 		new PprMetadata(model).write(asq);
 		return model;
 	}

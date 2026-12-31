@@ -134,8 +134,9 @@ class CaseStudiesTest {
 			// Processes that require a process for another product, see the README of the case studies
 			"waterfilter, 13", "waterfilter_without_components, 2"})
 	void processesCanBeUsed(String name, int contradictions) throws Exception {
-		Set<String> processes = new HashSet<>(read(name).getProcesses().keySet());
-		processes.removeAll(transform(name).getFeatureMap().keySet());
-		assertEquals(contradictions, processes.size(), processes.toString());
+		UvlConfigurations configurations = new UvlConfigurations(transform(name));
+		List<String> unusable = read(name).getProcesses().keySet().stream()
+				.filter(process -> !configurations.isPossible(List.of(process), List.of())).toList();
+		assertEquals(contradictions, unusable.size(), unusable.toString());
 	}
 }
