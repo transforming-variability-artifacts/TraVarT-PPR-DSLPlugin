@@ -9,8 +9,7 @@
 	<description>Plugin that adds the Product-Process-Resource Domain-Specific Language (PPR-DSL) to TraVarT</description>
 
 	<properties>
-		<maven.compiler.source>21</maven.compiler.source>
-		<maven.compiler.target>21</maven.compiler.target>
+		<maven.compiler.release>25</maven.compiler.release>
 		<plugin.id>ppr-dsl-plugin</plugin.id>
 		<plugin.class>at.jku.cps.travart.plugin.ppr.dsl.PPRDSLPlugin</plugin.class>
 		<plugin.version>${project.version}</plugin.version>

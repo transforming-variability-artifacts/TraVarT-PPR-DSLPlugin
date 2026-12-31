@@ -30,7 +30,7 @@ The rules are based on the [papers](#publications), but differ in these points:
 
 ## Build
 
-The plugin needs Java 21, Maven, and `travart-core`:
+The plugin needs Java 25, Maven, and `travart-core`:
 
 ```
 git clone https://github.com/transforming-variability-artifacts/TraVarT.git
