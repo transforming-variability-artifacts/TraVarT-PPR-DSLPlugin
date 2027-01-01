@@ -16,10 +16,6 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl;
 
-import java.util.List;
-
-import org.pf4j.Extension;
-
 import at.jku.cps.travart.core.common.IDeserializer;
 import at.jku.cps.travart.core.common.IModelTransformer;
 import at.jku.cps.travart.core.common.IPlugin;
@@ -30,54 +26,56 @@ import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslFormat;
 import at.jku.cps.travart.plugin.ppr.dsl.io.PprDslSerializer;
 import at.jku.cps.travart.plugin.ppr.dsl.transformation.PprModelTransformerImpl;
 import at.sqi.ppr.model.AssemblySequence;
+import java.util.List;
+import org.pf4j.Extension;
 
 @Extension
 public class PPRDSLIPluginImpl implements IPlugin<AssemblySequence> {
 
-	public static final String ID = "ppr-dsl-plugin";
+    public static final String ID = "ppr-dsl-plugin";
 
-	@Override
-	public IModelTransformer<AssemblySequence> getTransformer() {
-		return new PprModelTransformerImpl();
-	}
+    @Override
+    public IModelTransformer<AssemblySequence> getTransformer() {
+        return new PprModelTransformerImpl();
+    }
 
-	@Override
-	public IDeserializer<AssemblySequence> getDeserializer() {
-		return new PprDslDeserializer();
-	}
+    @Override
+    public IDeserializer<AssemblySequence> getDeserializer() {
+        return new PprDslDeserializer();
+    }
 
-	@Override
-	public ISerializer<AssemblySequence> getSerializer() {
-		return new PprDslSerializer();
-	}
+    @Override
+    public ISerializer<AssemblySequence> getSerializer() {
+        return new PprDslSerializer();
+    }
 
-	@Override
-	public String getName() {
-		return PprDslFormat.LANGUAGE_NAME;
-	}
+    @Override
+    public String getName() {
+        return PprDslFormat.LANGUAGE_NAME;
+    }
 
-	@Override
-	public String getAbbreviation() {
-		return PprDslFormat.LANGUAGE_NAME;
-	}
+    @Override
+    public String getAbbreviation() {
+        return PprDslFormat.LANGUAGE_NAME;
+    }
 
-	@Override
-	public String getVersion() {
-		return "0.1.0-SNAPSHOT";
-	}
+    @Override
+    public String getVersion() {
+        return "0.1.0-SNAPSHOT";
+    }
 
-	@Override
-	public String getId() {
-		return ID;
-	}
+    @Override
+    public String getId() {
+        return ID;
+    }
 
-	@Override
-	public List<String> getSupportedFileExtensions() {
-		return List.of(PprDslFormat.FILE_EXTENSION);
-	}
+    @Override
+    public List<String> getSupportedFileExtensions() {
+        return List.of(PprDslFormat.FILE_EXTENSION);
+    }
 
-	@Override
-	public IStatistics<AssemblySequence> getStatistics() {
-		return new PprDslStatistics();
-	}
+    @Override
+    public IStatistics<AssemblySequence> getStatistics() {
+        return new PprDslStatistics();
+    }
 }

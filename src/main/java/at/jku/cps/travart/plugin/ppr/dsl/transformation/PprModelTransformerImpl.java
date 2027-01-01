@@ -22,21 +22,26 @@ import de.vill.model.FeatureModel;
 
 public class PprModelTransformerImpl implements IModelTransformer<AssemblySequence> {
 
-	@Override
-	public FeatureModel transform(final AssemblySequence assemblySequence, final String name,
-			final STRATEGY level, final boolean intermediate) throws NotSupportedVariabilityTypeException {
-		if (level == STRATEGY.ROUNDTRIP) {
-			return new PprDslToFeatureModelRoundtripTransformer().transform(assemblySequence, name);
-		}
-		return new PprDslToFeatureModelTransformer().transform(assemblySequence, name);
-	}
+    @Override
+    public FeatureModel transform(
+            final AssemblySequence assemblySequence,
+            final String name,
+            final STRATEGY level,
+            final boolean intermediate)
+            throws NotSupportedVariabilityTypeException {
+        if (level == STRATEGY.ROUNDTRIP) {
+            return new PprDslToFeatureModelRoundtripTransformer().transform(assemblySequence, name);
+        }
+        return new PprDslToFeatureModelTransformer().transform(assemblySequence, name);
+    }
 
-	@Override
-	public AssemblySequence transform(final FeatureModel featureModel, final String name,
-			final STRATEGY level, final boolean intermediate) throws NotSupportedVariabilityTypeException {
-		if (level == STRATEGY.ROUNDTRIP) {
-			return new FeatureModelToPprDslRoundtripTransformer().transform(featureModel);
-		}
-		return new FeatureModelToPprDslTransformer().transform(featureModel);
-	}
+    @Override
+    public AssemblySequence transform(
+            final FeatureModel featureModel, final String name, final STRATEGY level, final boolean intermediate)
+            throws NotSupportedVariabilityTypeException {
+        if (level == STRATEGY.ROUNDTRIP) {
+            return new FeatureModelToPprDslRoundtripTransformer().transform(featureModel);
+        }
+        return new FeatureModelToPprDslTransformer().transform(featureModel);
+    }
 }

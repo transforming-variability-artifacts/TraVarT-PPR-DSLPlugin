@@ -28,59 +28,64 @@ import de.vill.model.FeatureModel;
 
 public class PprDslToFeatureModelTransformer {
 
-	private final CoreModelFactory factory = CoreModelFactory.getInstance();
-	private final String prefix;
+    private final CoreModelFactory factory = CoreModelFactory.getInstance();
+    private final String prefix;
 
-	public PprDslToFeatureModelTransformer() {
-		this("");
-	}
+    public PprDslToFeatureModelTransformer() {
+        this("");
+    }
 
-	/** @param prefix added to the names of the features above all products, processes and resources */
-	PprDslToFeatureModelTransformer(final String prefix) {
-		this.prefix = prefix;
-	}
+    /** @param prefix added to the names of the features above all products, processes and resources */
+    PprDslToFeatureModelTransformer(final String prefix) {
+        this.prefix = prefix;
+    }
 
-	public FeatureModel transform(final AssemblySequence asq, final String modelName)
-			throws NotSupportedVariabilityTypeException {
-		final FeatureModel fm = createModel(asq, modelName);
-		new ProductParts(asq).warnAboutMissingAttributes();
-		return fm;
-	}
+    public FeatureModel transform(final AssemblySequence asq, final String modelName)
+            throws NotSupportedVariabilityTypeException {
+        final FeatureModel fm = createModel(asq, modelName);
+        new ProductParts(asq).warnAboutMissingAttributes();
+        return fm;
+    }
 
-	/** Creates the model as the rules describe it. */
-	FeatureModel createModel(final AssemblySequence asq, final String modelName)
-			throws NotSupportedVariabilityTypeException {
-		final FeatureModel fm = factory.create();
-		// The command line uses the name of the file, but names in UVL have no dots
-		final Feature root = factory.createFeature(modelName.replace('.', '_'));
-		TraVarTUtils.addFeature(fm, root);
-		TraVarTUtils.setAbstract(root, true);
-		TraVarTUtils.setRoot(fm, root);
-		new ProductTransformer(fm, prefix + DefaultPprDslTransformationProperties.PRODUCT_ROOT, asq).transform();
-		new ElementTransformer(fm, prefix + DefaultPprDslTransformationProperties.RESOURCE_ROOT,
-				asq.getResources().values().stream().map(PprElement::new).toList()).transform();
-		new ProcessTransformer(fm, prefix + DefaultPprDslTransformationProperties.PROCESS_ROOT, asq).transform();
-		createGlobalConstraints(fm, asq);
-		removeEmptyGroups(root);
-		return fm;
-	}
+    /** Creates the model as the rules describe it. */
+    FeatureModel createModel(final AssemblySequence asq, final String modelName)
+            throws NotSupportedVariabilityTypeException {
+        final FeatureModel fm = factory.create();
+        // The command line uses the name of the file, but names in UVL have no dots
+        final Feature root = factory.createFeature(modelName.replace('.', '_'));
+        TraVarTUtils.addFeature(fm, root);
+        TraVarTUtils.setAbstract(root, true);
+        TraVarTUtils.setRoot(fm, root);
+        new ProductTransformer(fm, prefix + DefaultPprDslTransformationProperties.PRODUCT_ROOT, asq).transform();
+        new ElementTransformer(
+                        fm,
+                        prefix + DefaultPprDslTransformationProperties.RESOURCE_ROOT,
+                        asq.getResources().values().stream()
+                                .map(PprElement::new)
+                                .toList())
+                .transform();
+        new ProcessTransformer(fm, prefix + DefaultPprDslTransformationProperties.PROCESS_ROOT, asq).transform();
+        createGlobalConstraints(fm, asq);
+        removeEmptyGroups(root);
+        return fm;
+    }
 
-	private void createGlobalConstraints(final FeatureModel fm, final AssemblySequence asq)
-			throws NotSupportedVariabilityTypeException {
-		final ConstraintDefinitionParser parser = new ConstraintDefinitionParser(fm, asq);
-		for (final Constraint constraint : asq.getGlobalConstraints()) {
-			try {
-				TraVarTUtils.addOwnConstraint(fm, parser.parse(constraint.getDefinition()));
-			} catch (final ParserException e) {
-				throw new NotSupportedVariabilityTypeException("Cannot transform the constraint \""
-						+ constraint.getDefinition() + "\": " + e.getMessage());
-			}
-		}
-	}
+    private void createGlobalConstraints(final FeatureModel fm, final AssemblySequence asq)
+            throws NotSupportedVariabilityTypeException {
+        final ConstraintDefinitionParser parser = new ConstraintDefinitionParser(fm, asq);
+        for (final Constraint constraint : asq.getGlobalConstraints()) {
+            try {
+                TraVarTUtils.addOwnConstraint(fm, parser.parse(constraint.getDefinition()));
+            } catch (final ParserException e) {
+                throw new NotSupportedVariabilityTypeException(
+                        "Cannot transform the constraint \"" + constraint.getDefinition() + "\": " + e.getMessage());
+            }
+        }
+    }
 
-	/** Groups become empty when their features move. UVL files with them cannot be read. */
-	private void removeEmptyGroups(final Feature feature) {
-		feature.getChildren().removeIf(group -> group.getFeatures().isEmpty());
-		feature.getChildren().forEach(group -> group.getFeatures().forEach(this::removeEmptyGroups));
-	}
+    /** Groups become empty when their features move. UVL files with them cannot be read. */
+    private void removeEmptyGroups(final Feature feature) {
+        feature.getChildren().removeIf(group -> group.getFeatures().isEmpty());
+        feature.getChildren().forEach(group -> group.getFeatures().forEach(this::removeEmptyGroups));
+    }
 }

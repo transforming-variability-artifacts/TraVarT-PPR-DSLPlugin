@@ -19,10 +19,9 @@ import at.jku.cps.travart.core.common.Format;
 
 public final class PprDslFormat {
 
-	public static final String LANGUAGE_NAME = "PPR-DSL";
-	public static final String FILE_EXTENSION = ".dsl";
-	public static final Format DSL_FORMAT = new Format("dsl", FILE_EXTENSION, true, true);
+    public static final String LANGUAGE_NAME = "PPR-DSL";
+    public static final String FILE_EXTENSION = ".dsl";
+    public static final Format DSL_FORMAT = new Format("dsl", FILE_EXTENSION, true, true);
 
-	private PprDslFormat() {
-	}
+    private PprDslFormat() {}
 }

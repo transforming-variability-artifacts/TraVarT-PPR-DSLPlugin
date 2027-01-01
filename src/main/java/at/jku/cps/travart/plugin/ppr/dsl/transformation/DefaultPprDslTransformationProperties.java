@@ -18,22 +18,22 @@ package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
 public final class DefaultPprDslTransformationProperties {
 
-	/** The features above all products, processes and resources. */
-	public static final String PRODUCT_ROOT = "product";
-	public static final String PROCESS_ROOT = "process";
-	public static final String RESOURCE_ROOT = "resource";
+    /** The features above all products, processes and resources. */
+    public static final String PRODUCT_ROOT = "product";
 
-	public static final String VISIBILITY = "visibility";
+    public static final String PROCESS_ROOT = "process";
+    public static final String RESOURCE_ROOT = "resource";
 
-	public static final String PARTIAL_PRODUCT_ATTRIBUTE = "partialProduct";
-	public static final String PARTIAL_PRODUCT_DESCRIPTION = "Specifies if the given product is a partial one";
-	public static final String PARTIAL_PRODUCT_DEFAULT_VALUE = "false";
+    public static final String VISIBILITY = "visibility";
 
-	public static final String DELTA_FILE = "deltaFile";
-	public static final String DELTA_FILE_TYPE = "Collection";
-	public static final String DELTA_FILE_DESCRIPTION = "Specifies delta file(s) how the resource is build";
-	public static final String DELTA_FILE_DEFAULT_VALUE = "";
+    public static final String PARTIAL_PRODUCT_ATTRIBUTE = "partialProduct";
+    public static final String PARTIAL_PRODUCT_DESCRIPTION = "Specifies if the given product is a partial one";
+    public static final String PARTIAL_PRODUCT_DEFAULT_VALUE = "false";
 
-	private DefaultPprDslTransformationProperties() {
-	}
+    public static final String DELTA_FILE = "deltaFile";
+    public static final String DELTA_FILE_TYPE = "Collection";
+    public static final String DELTA_FILE_DESCRIPTION = "Specifies delta file(s) how the resource is build";
+    public static final String DELTA_FILE_DEFAULT_VALUE = "";
+
+    private DefaultPprDslTransformationProperties() {}
 }

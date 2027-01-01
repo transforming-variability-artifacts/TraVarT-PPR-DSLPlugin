@@ -15,34 +15,36 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 import de.vill.model.FeatureType;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /** The PPR-DSL has no types and cardinalities of products, processes and resources. */
 class FeatureProperties {
 
-	private static final Logger LOGGER = LogManager.getLogger();
+    private static final Logger LOGGER = LogManager.getLogger();
 
-	private final FeatureModel model;
+    private final FeatureModel model;
 
-	FeatureProperties(final FeatureModel model) {
-		this.model = model;
-	}
+    FeatureProperties(final FeatureModel model) {
+        this.model = model;
+    }
 
-	void warnAboutLostOnes() {
-		final long types = model.getFeatureMap().values().stream().map(Feature::getFeatureType)
-				.filter(type -> type != null && type != FeatureType.BOOL).count();
-		if (types > 0) {
-			LOGGER.warn("The PPR-DSL has only products that are used or not, the types of {} features are lost", types);
-		}
-		final long cardinalities = model.getFeatureMap().values().stream()
-				.filter(feature -> feature.getCardinality() != null).count();
-		if (cardinalities > 0) {
-			LOGGER.warn("The PPR-DSL has no cardinalities of products, {} of them are lost", cardinalities);
-		}
-	}
+    void warnAboutLostOnes() {
+        final long types = model.getFeatureMap().values().stream()
+                .map(Feature::getFeatureType)
+                .filter(type -> type != null && type != FeatureType.BOOL)
+                .count();
+        if (types > 0) {
+            LOGGER.warn("The PPR-DSL has only products that are used or not, the types of {} features are lost", types);
+        }
+        final long cardinalities = model.getFeatureMap().values().stream()
+                .filter(feature -> feature.getCardinality() != null)
+                .count();
+        if (cardinalities > 0) {
+            LOGGER.warn("The PPR-DSL has no cardinalities of products, {} of them are lost", cardinalities);
+        }
+    }
 }

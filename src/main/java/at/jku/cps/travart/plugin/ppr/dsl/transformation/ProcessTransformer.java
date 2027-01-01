@@ -15,14 +15,13 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import at.jku.cps.travart.core.helpers.TraVarTUtils;
 import at.sqi.ppr.model.AssemblySequence;
 import at.sqi.ppr.model.process.Process;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A process also requires its input products and its resources. Its visibility
@@ -30,48 +29,58 @@ import de.vill.model.FeatureModel;
  */
 class ProcessTransformer extends ElementTransformer {
 
-	private static final String AND = " &&  ";
+    private static final String AND = " &&  ";
 
-	private final AssemblySequence assemblySequence;
+    private final AssemblySequence assemblySequence;
 
-	ProcessTransformer(final FeatureModel model, final String rootName, final AssemblySequence assemblySequence) {
-		super(model, rootName, assemblySequence.getProcesses().values().stream().map(PprElement::new).toList());
-		this.assemblySequence = assemblySequence;
-	}
+    ProcessTransformer(final FeatureModel model, final String rootName, final AssemblySequence assemblySequence) {
+        super(
+                model,
+                rootName,
+                assemblySequence.getProcesses().values().stream()
+                        .map(PprElement::new)
+                        .toList());
+        this.assemblySequence = assemblySequence;
+    }
 
-	@Override
-	protected void addAttributes(final Feature feature, final PprElement element) {
-		if (element.isAbstract()) {
-			TraVarTUtils.addAttribute(feature, DefaultPprDslTransformationProperties.VISIBILITY, false);
-		} else {
-			TraVarTUtils.addAttribute(feature, DefaultPprDslTransformationProperties.VISIBILITY, visibilityOf(element));
-		}
-	}
+    @Override
+    protected void addAttributes(final Feature feature, final PprElement element) {
+        if (element.isAbstract()) {
+            TraVarTUtils.addAttribute(feature, DefaultPprDslTransformationProperties.VISIBILITY, false);
+        } else {
+            TraVarTUtils.addAttribute(feature, DefaultPprDslTransformationProperties.VISIBILITY, visibilityOf(element));
+        }
+    }
 
-	private String visibilityOf(final PprElement element) {
-		final List<String> conditions = new ArrayList<>();
-		assemblySequence.getInputRelationsOfProcess(getProcess(element))
-				.forEach(input -> conditions.add(isSelected(input.getProduct().getId())));
-		if (conditions.isEmpty()) {
-			conditions.add(String.valueOf(false));
-		}
-		element.required().forEach(required -> conditions.add(isSelected(required)));
-		return String.join(AND, conditions);
-	}
+    private String visibilityOf(final PprElement element) {
+        final List<String> conditions = new ArrayList<>();
+        assemblySequence
+                .getInputRelationsOfProcess(getProcess(element))
+                .forEach(input -> conditions.add(isSelected(input.getProduct().getId())));
+        if (conditions.isEmpty()) {
+            conditions.add(String.valueOf(false));
+        }
+        element.required().forEach(required -> conditions.add(isSelected(required)));
+        return String.join(AND, conditions);
+    }
 
-	private String isSelected(final String name) {
-		return "isSelected(" + name + ")";
-	}
+    private String isSelected(final String name) {
+        return "isSelected(" + name + ")";
+    }
 
-	@Override
-	protected void addRequirements(final PprElement element) {
-		assemblySequence.getInputRelationsOfProcess(getProcess(element))
-				.forEach(input -> addRequires(element.id(), input.getProduct().getId()));
-		getProcess(element).getResourceProcessRelations().values()
-				.forEach(relation -> addRequires(element.id(), relation.getResource().getId()));
-	}
+    @Override
+    protected void addRequirements(final PprElement element) {
+        assemblySequence
+                .getInputRelationsOfProcess(getProcess(element))
+                .forEach(input -> addRequires(element.id(), input.getProduct().getId()));
+        getProcess(element)
+                .getResourceProcessRelations()
+                .values()
+                .forEach(relation ->
+                        addRequires(element.id(), relation.getResource().getId()));
+    }
 
-	private Process getProcess(final PprElement element) {
-		return assemblySequence.getProcesses().get(element.id());
-	}
+    private Process getProcess(final PprElement element) {
+        return assemblySequence.getProcesses().get(element.id());
+    }
 }

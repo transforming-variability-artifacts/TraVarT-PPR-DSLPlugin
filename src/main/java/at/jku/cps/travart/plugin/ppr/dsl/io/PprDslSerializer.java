@@ -30,20 +30,23 @@ import at.sqi.ppr.model.AssemblySequence;
 
 public class PprDslSerializer implements ISerializer<AssemblySequence> {
 
-	@Override
-	public String serialize(final AssemblySequence model) throws NotSupportedVariabilityTypeException {
-		final AssemblySequenceDslSerializer serializer = new AssemblySequenceDslSerializer(new AttributeDslSerializer(),
-				new ProductDslSerializer(), new ResourceDslSerializer(), new ProcessDslSerializer(),
-				new ConstraintDslSerializer());
-		try {
-			return serializer.serializeAssemblySequence(model);
-		} catch (final DslSerializerException e) {
-			throw new NotSupportedVariabilityTypeException(e);
-		}
-	}
+    @Override
+    public String serialize(final AssemblySequence model) throws NotSupportedVariabilityTypeException {
+        final AssemblySequenceDslSerializer serializer = new AssemblySequenceDslSerializer(
+                new AttributeDslSerializer(),
+                new ProductDslSerializer(),
+                new ResourceDslSerializer(),
+                new ProcessDslSerializer(),
+                new ConstraintDslSerializer());
+        try {
+            return serializer.serializeAssemblySequence(model);
+        } catch (final DslSerializerException e) {
+            throw new NotSupportedVariabilityTypeException(e);
+        }
+    }
 
-	@Override
-	public Format getFormat() {
-		return PprDslFormat.DSL_FORMAT;
-	}
+    @Override
+    public Format getFormat() {
+        return PprDslFormat.DSL_FORMAT;
+    }
 }

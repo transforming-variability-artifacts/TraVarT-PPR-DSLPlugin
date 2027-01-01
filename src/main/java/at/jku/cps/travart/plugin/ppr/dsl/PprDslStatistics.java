@@ -15,67 +15,73 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl;
 
-import java.util.List;
-import java.util.function.Predicate;
-import java.util.stream.Stream;
-
-import org.apache.logging.log4j.Logger;
-
 import at.jku.cps.travart.core.common.IStatistics;
 import at.jku.cps.travart.plugin.ppr.dsl.transformation.PprElement;
 import at.sqi.ppr.model.AssemblySequence;
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import org.apache.logging.log4j.Logger;
 
 public class PprDslStatistics implements IStatistics<AssemblySequence> {
 
-	/** Counts the products, processes and resources. */
-	@Override
-	public int getVariabilityElementsCount(final AssemblySequence model) {
-		return model.getProducts().size() + model.getProcesses().size() + model.getResources().size();
-	}
+    /** Counts the products, processes and resources. */
+    @Override
+    public int getVariabilityElementsCount(final AssemblySequence model) {
+        return model.getProducts().size()
+                + model.getProcesses().size()
+                + model.getResources().size();
+    }
 
-	/** Counts the constraints of the model, and what each element requires and excludes. */
-	@Override
-	public int getConstraintsCount(final AssemblySequence model) {
-		return model.getGlobalConstraints().size()
-				+ Stream.of(productsOf(model), processesOf(model), resourcesOf(model)).flatMap(List::stream)
-						.mapToInt(element -> element.required().size() + element.excluded().size()).sum();
-	}
+    /** Counts the constraints of the model, and what each element requires and excludes. */
+    @Override
+    public int getConstraintsCount(final AssemblySequence model) {
+        return model.getGlobalConstraints().size()
+                + Stream.of(productsOf(model), processesOf(model), resourcesOf(model))
+                        .flatMap(List::stream)
+                        .mapToInt(element ->
+                                element.required().size() + element.excluded().size())
+                        .sum();
+    }
 
-	@Override
-	public void logModelStatistics(final Logger logger, final AssemblySequence model) {
-		final List<PprElement> products = productsOf(model);
-		logger.info("#Products: {}", products.size());
-		logger.info("#Complete Products: {}", count(products, product -> !product.isPartial()));
-		logger.info("#Partial Products: {}", count(products, PprElement::isPartial));
-		logElements(logger, "Products", products);
-		logger.info("#Processes: {}", model.getProcesses().size());
-		logElements(logger, "Processes", processesOf(model));
-		logger.info("#Resources: {}", model.getResources().size());
-		logElements(logger, "Resources", resourcesOf(model));
-		logger.info("#Global Constraints: {}", model.getGlobalConstraints().size());
-		logger.info("#Constraints: {}", getConstraintsCount(model));
-	}
+    @Override
+    public void logModelStatistics(final Logger logger, final AssemblySequence model) {
+        final List<PprElement> products = productsOf(model);
+        logger.info("#Products: {}", products.size());
+        logger.info("#Complete Products: {}", count(products, product -> !product.isPartial()));
+        logger.info("#Partial Products: {}", count(products, PprElement::isPartial));
+        logElements(logger, "Products", products);
+        logger.info("#Processes: {}", model.getProcesses().size());
+        logElements(logger, "Processes", processesOf(model));
+        logger.info("#Resources: {}", model.getResources().size());
+        logElements(logger, "Resources", resourcesOf(model));
+        logger.info("#Global Constraints: {}", model.getGlobalConstraints().size());
+        logger.info("#Constraints: {}", getConstraintsCount(model));
+    }
 
-	private void logElements(final Logger logger, final String kind, final List<PprElement> elements) {
-		logger.info("#Abstract {}: {}", kind, count(elements, PprElement::isAbstract));
-		logger.info("#Implementing {}: {}", kind, count(elements, element -> !element.implemented().isEmpty()));
-		logger.info("#{} that require others: {}", kind, count(elements, element -> !element.required().isEmpty()));
-		logger.info("#{} that exclude others: {}", kind, count(elements, element -> !element.excluded().isEmpty()));
-	}
+    private void logElements(final Logger logger, final String kind, final List<PprElement> elements) {
+        logger.info("#Abstract {}: {}", kind, count(elements, PprElement::isAbstract));
+        logger.info("#Implementing {}: {}", kind, count(elements, element -> !element.implemented()
+                .isEmpty()));
+        logger.info("#{} that require others: {}", kind, count(elements, element -> !element.required()
+                .isEmpty()));
+        logger.info("#{} that exclude others: {}", kind, count(elements, element -> !element.excluded()
+                .isEmpty()));
+    }
 
-	private long count(final List<PprElement> elements, final Predicate<PprElement> condition) {
-		return elements.stream().filter(condition).count();
-	}
+    private long count(final List<PprElement> elements, final Predicate<PprElement> condition) {
+        return elements.stream().filter(condition).count();
+    }
 
-	private List<PprElement> productsOf(final AssemblySequence model) {
-		return model.getProducts().values().stream().map(PprElement::new).toList();
-	}
+    private List<PprElement> productsOf(final AssemblySequence model) {
+        return model.getProducts().values().stream().map(PprElement::new).toList();
+    }
 
-	private List<PprElement> processesOf(final AssemblySequence model) {
-		return model.getProcesses().values().stream().map(PprElement::new).toList();
-	}
+    private List<PprElement> processesOf(final AssemblySequence model) {
+        return model.getProcesses().values().stream().map(PprElement::new).toList();
+    }
 
-	private List<PprElement> resourcesOf(final AssemblySequence model) {
-		return model.getResources().values().stream().map(PprElement::new).toList();
-	}
+    private List<PprElement> resourcesOf(final AssemblySequence model) {
+        return model.getResources().values().stream().map(PprElement::new).toList();
+    }
 }
