@@ -155,10 +155,11 @@ class PprMetadataReader {
             final DslAttributeValue value = withoutDeleted(entity, key);
             if (DslAttributeConstants.CHILDREN.equals(key)) {
                 // The library accepts some children only if they are defined later
-                ((List<?>) value.getAtom()).forEach(child -> kinds.get(entity.getType())
-                        .addChild(
-                                entity.getId(),
-                                ((DslAttributeValue) child).getAtom().toString()));
+                ((List<?>) value.getAtom())
+                        .forEach(child -> kinds.get(entity.getType())
+                                .addChild(
+                                        entity.getId(),
+                                        ((DslAttributeValue) child).getAtom().toString()));
             } else {
                 data.addValue(key, value);
             }

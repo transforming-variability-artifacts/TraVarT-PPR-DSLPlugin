@@ -181,8 +181,9 @@ class PprDslToFeatureModelTransformerTest {
 
     @Test
     void processRequiresItsInputProducts() {
-        assertTrue(constraints().containsAll(List.of("MountGas => Gas", "MountElectric => Radio")), () -> constraints()
-                .toString());
+        assertTrue(
+                constraints().containsAll(List.of("MountGas => Gas", "MountElectric => Radio")),
+                () -> constraints().toString());
     }
 
     @Test

@@ -62,12 +62,18 @@ public class PprDslStatistics implements IStatistics<AssemblySequence> {
 
     private void logElements(final Logger logger, final String kind, final List<PprElement> elements) {
         logger.info("#Abstract {}: {}", kind, count(elements, PprElement::isAbstract));
-        logger.info("#Implementing {}: {}", kind, count(elements, element -> !element.implemented()
-                .isEmpty()));
-        logger.info("#{} that require others: {}", kind, count(elements, element -> !element.required()
-                .isEmpty()));
-        logger.info("#{} that exclude others: {}", kind, count(elements, element -> !element.excluded()
-                .isEmpty()));
+        logger.info(
+                "#Implementing {}: {}",
+                kind,
+                count(elements, element -> !element.implemented().isEmpty()));
+        logger.info(
+                "#{} that require others: {}",
+                kind,
+                count(elements, element -> !element.required().isEmpty()));
+        logger.info(
+                "#{} that exclude others: {}",
+                kind,
+                count(elements, element -> !element.excluded().isEmpty()));
     }
 
     private long count(final List<PprElement> elements, final Predicate<PprElement> condition) {

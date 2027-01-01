@@ -145,8 +145,9 @@ class UvlModelRestorer {
                 newNames.put(original.getFeatureName(), part.getId());
                 feature.setFeatureType(original.getFeatureType());
                 feature.setCardinality(original.getCardinality());
-                original.getAttributes().forEach((key, attribute) -> feature.getAttributes()
-                        .put(key, new Attribute<>(key, attribute.getValue(), feature)));
+                original.getAttributes()
+                        .forEach((key, attribute) ->
+                                feature.getAttributes().put(key, new Attribute<>(key, attribute.getValue(), feature)));
             });
             features.put(part.getId(), feature);
         }
