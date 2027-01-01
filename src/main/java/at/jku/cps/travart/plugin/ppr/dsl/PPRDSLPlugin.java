@@ -19,6 +19,7 @@ package at.jku.cps.travart.plugin.ppr.dsl;
 import org.pf4j.Plugin;
 import org.pf4j.PluginWrapper;
 
+/** The entry point of the plugin, which is loaded by the plugin library PF4J. */
 public class PPRDSLPlugin extends Plugin {
     public PPRDSLPlugin(PluginWrapper wrapper) {
         super(wrapper);

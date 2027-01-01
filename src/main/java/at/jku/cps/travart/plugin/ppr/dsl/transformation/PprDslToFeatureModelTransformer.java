@@ -26,6 +26,10 @@ import at.sqi.ppr.model.constraint.Constraint;
 import de.vill.model.Feature;
 import de.vill.model.FeatureModel;
 
+/**
+ * Transforms a PPR-DSL model to UVL with the strategy ONE_WAY. The rules are described in
+ * <code>docs/PprDslToUVL.md</code>.
+ */
 public class PprDslToFeatureModelTransformer {
 
     private final CoreModelFactory factory = CoreModelFactory.getInstance();
@@ -40,6 +44,7 @@ public class PprDslToFeatureModelTransformer {
         this.prefix = prefix;
     }
 
+    /** Transforms a model, and warns about parts that are not marked as a partial product. */
     public FeatureModel transform(final AssemblySequence asq, final String modelName)
             throws NotSupportedVariabilityTypeException {
         final FeatureModel fm = createModel(asq, modelName);

@@ -23,6 +23,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.apache.logging.log4j.Logger;
 
+/** Counts the elements and the constraints of a PPR-DSL model. */
 public class PprDslStatistics implements IStatistics<AssemblySequence> {
 
     /** Counts the products, processes and resources. */

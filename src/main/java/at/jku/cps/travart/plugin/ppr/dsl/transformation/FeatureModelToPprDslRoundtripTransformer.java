@@ -23,6 +23,7 @@ import de.vill.model.FeatureModel;
 /** Restores a model that was written in the PPR-DSL. All others are stored for the way back. */
 public class FeatureModelToPprDslRoundtripTransformer {
 
+    /** Transforms a model to the PPR-DSL. If it was written in the PPR-DSL, the original is restored. */
     public AssemblySequence transform(final FeatureModel model) throws NotSupportedVariabilityTypeException {
         if (!new PprMetadata(model).exists()) {
             // The model was written in UVL

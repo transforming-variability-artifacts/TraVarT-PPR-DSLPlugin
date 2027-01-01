@@ -49,6 +49,7 @@ public class FeatureModelToPprDslTransformer {
     private final List<Constraint> groupConstraints = new ArrayList<>();
     private int notAbstract = 0;
 
+    /** Transforms a UVL model with the strategy ONE_WAY. */
     public AssemblySequence transform(final FeatureModel model) {
         final Feature root = model.getRootFeature();
         createProducts(root);

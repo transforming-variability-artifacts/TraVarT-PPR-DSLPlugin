@@ -16,6 +16,7 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.exception;
 
+/** Is thrown when a constraint of a PPR-DSL model cannot be read. */
 public class ParserException extends RuntimeException {
 
     /**

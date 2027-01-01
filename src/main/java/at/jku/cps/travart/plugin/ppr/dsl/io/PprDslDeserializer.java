@@ -28,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+/** Reads PPR-DSL files. */
 public class PprDslDeserializer implements IDeserializer<AssemblySequence> {
 
     @Override

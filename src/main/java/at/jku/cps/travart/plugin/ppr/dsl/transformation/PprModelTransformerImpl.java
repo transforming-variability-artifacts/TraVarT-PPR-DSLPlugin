@@ -20,6 +20,7 @@ import at.jku.cps.travart.core.exception.NotSupportedVariabilityTypeException;
 import at.sqi.ppr.model.AssemblySequence;
 import de.vill.model.FeatureModel;
 
+/** Transforms PPR-DSL models to UVL and back. */
 public class PprModelTransformerImpl implements IModelTransformer<AssemblySequence> {
 
     @Override

@@ -28,6 +28,7 @@ import at.sqi.ppr.dsl.serializer.ProductDslSerializer;
 import at.sqi.ppr.dsl.serializer.ResourceDslSerializer;
 import at.sqi.ppr.model.AssemblySequence;
 
+/** Writes PPR-DSL files. */
 public class PprDslSerializer implements ISerializer<AssemblySequence> {
 
     @Override

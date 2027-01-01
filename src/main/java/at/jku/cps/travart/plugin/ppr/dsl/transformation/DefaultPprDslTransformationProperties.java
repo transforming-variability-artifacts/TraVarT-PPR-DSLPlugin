@@ -16,6 +16,7 @@
  *******************************************************************************/
 package at.jku.cps.travart.plugin.ppr.dsl.transformation;
 
+/** The names and default values that the transformations use for features and attributes. */
 public final class DefaultPprDslTransformationProperties {
 
     /** The features above all products, processes and resources. */

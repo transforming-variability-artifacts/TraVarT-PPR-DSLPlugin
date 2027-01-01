@@ -27,6 +27,7 @@ import java.util.Optional;
  */
 public class PprDslToFeatureModelRoundtripTransformer {
 
+    /** Transforms a model to UVL. If it was written in UVL, the original is restored. */
     public FeatureModel transform(final AssemblySequence asq, final String modelName)
             throws NotSupportedVariabilityTypeException {
         final Optional<FeatureModel> original = new UvlModelRestorer(asq).restore();

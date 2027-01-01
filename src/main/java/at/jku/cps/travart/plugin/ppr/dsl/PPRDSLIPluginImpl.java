@@ -29,6 +29,7 @@ import at.sqi.ppr.model.AssemblySequence;
 import java.util.List;
 import org.pf4j.Extension;
 
+/** Gives TraVarT access to the transformations, the reader, the writer and the statistics for the PPR-DSL. */
 @Extension
 public class PPRDSLIPluginImpl implements IPlugin<AssemblySequence> {
 

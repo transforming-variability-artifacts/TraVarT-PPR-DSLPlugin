@@ -17,6 +17,7 @@ package at.jku.cps.travart.plugin.ppr.dsl.io;
 
 import at.jku.cps.travart.core.common.Format;
 
+/** The name and the file format of the PPR-DSL. */
 public final class PprDslFormat {
 
     public static final String LANGUAGE_NAME = "PPR-DSL";

@@ -42,6 +42,7 @@ public record PprElement(
         List<String> required,
         List<String> excluded) {
 
+    /** Creates the common view on a product. */
     public PprElement(final Product product) {
         this(
                 product.getId(),
@@ -52,6 +53,7 @@ public record PprElement(
                 product.getExcludes().stream().map(Product::getId).toList());
     }
 
+    /** Creates the common view on a process. */
     public PprElement(final Process process) {
         this(
                 process.getId(),
@@ -62,6 +64,7 @@ public record PprElement(
                 process.getExcludes().stream().map(Process::getId).toList());
     }
 
+    /** Creates the common view on a resource. */
     public PprElement(final Resource resource) {
         this(
                 resource.getId(),
